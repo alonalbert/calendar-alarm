@@ -48,7 +48,7 @@ val dataModule = module {
 }
 
 val domainModule = module {
-    single<Clock> { Clock.System }
+    single<Clock> { Clock.system }
     singleOf(::EventFilter)
     singleOf(::RuleMatcher)
     singleOf(::AlarmTimeCalculator)

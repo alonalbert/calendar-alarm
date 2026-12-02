@@ -6,7 +6,7 @@ import com.calendaralarm.data.calendar.CalendarEventInstance
  * Evaluates whether a calendar event instance is eligible to trigger an alarm.
  * - All-day events are always ignored, even if their title matches a rule.
  * - Events where the user RSVP'd NO (declined) are always ignored.
- * - Cancelled events are always ignored.
+ * - Canceled events are always ignored.
  */
 class EventFilter {
     fun isEligible(instance: CalendarEventInstance): Boolean {

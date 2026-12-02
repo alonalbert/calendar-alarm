@@ -26,10 +26,10 @@ data class SyncResult(
  * Reconciles Calendar Provider instances against persisted alarm rules and scheduled alarms.
  *
  * Key guarantees:
- * - All-day events, RSVP NO (declined) events, and cancelled events never schedule alarms.
+ * - All-day events, RSVP NO (declined) events, and canceled events never schedule alarms.
  * - Recurring events mirror their repeating rule via CalendarContract.Instances over a rolling lookahead window.
  * - Any event update (time moved, title changed, RSVP changed to NO, deleted) cancels stale alarms and reschedules.
- * - User-cancelled occurrences stay cancelled unless the event start time moves to a new occurrenceKey.
+ * - User-canceled occurrences stay canceled unless the event start time moves to a new occurrenceKey.
  */
 class CalendarSyncEngine(
     private val calendarRepository: CalendarRepository,
