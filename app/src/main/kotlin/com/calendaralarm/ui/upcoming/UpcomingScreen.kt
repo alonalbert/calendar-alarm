@@ -84,7 +84,7 @@ fun UpcomingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Calendar Alarm") },
+                title = { Text("Calendar Alarm Test") },
                 actions = {
                     if (state.isSyncing) {
                         Box(
