@@ -189,8 +189,11 @@ class CalendarSyncEngine(
 
             val finalEntity = when {
                 showPreAlarmNow && desired.status != AlarmStatus.PRE_ALARM_SHOWN -> {
-                    alarmScheduler.showPreAlarmNow(desired)
-                    desired.copy(status = AlarmStatus.PRE_ALARM_SHOWN)
+                    if (alarmScheduler.showPreAlarmNow(desired)) {
+                        desired.copy(status = AlarmStatus.PRE_ALARM_SHOWN)
+                    } else {
+                        desired
+                    }
                 }
                 desired.preAlarmTriggerMillis != null && desired.preAlarmTriggerMillis > now -> {
                     alarmScheduler.schedulePreAlarmNotification(desired, desired.preAlarmTriggerMillis)

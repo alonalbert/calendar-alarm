@@ -91,6 +91,10 @@ class AlarmPlaybackService : Service() {
                 currentAlarm = activeState
                 _activeAlarm.value = activeState
 
+                if (!notifications.canPostNotifications()) {
+                    Log.w(TAG, "Starting ringing foreground service while notifications are disabled; ringing notification and full-screen UI will be suppressed by Android")
+                }
+
                 val notification = notifications.buildRingingNotification(
                     occurrenceKey = occurrenceKey,
                     eventTitle = eventTitle,

@@ -183,6 +183,29 @@ class CalendarSyncEngineTest {
         assertEquals(AlarmStatus.PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
     }
 
+    @Test
+    fun retriesPreAlarmNotificationOnNextSyncWhenNotificationsWereDisabled() = runTest {
+        val h = createHarness()
+        h.scheduler.allowImmediatePreAlarm = false
+        h.ruleDao.upsert(AlarmRuleEntity(id = 1, pattern = "Sync"))
+
+        // Event in 20 min, alarm in 10 min, pre-alarm 15 min before alarm (= 5 min ago -> inside window)
+        val eventStart = baseNow + 20 * min
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(100, 1, "Quick Sync", eventStart, eventStart + 30 * min, false, false, false, false),
+        )
+
+        h.engine.sync()
+        assertTrue(h.scheduler.immediatePreAlarms.isEmpty())
+        assertEquals(AlarmStatus.SCHEDULED, h.alarmDao.getAll().first().status)
+
+        // User enables notifications and sync runs again -> pre-alarm now posts and transitions to PRE_ALARM_SHOWN
+        h.scheduler.allowImmediatePreAlarm = true
+        h.engine.sync()
+        assertEquals(1, h.scheduler.immediatePreAlarms.size)
+        assertEquals(AlarmStatus.PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
+    }
+
     private data class TestHarness(
         val engine: CalendarSyncEngine,
         val calendarRepo: FakeCalendarRepository,
@@ -276,6 +299,7 @@ class CalendarSyncEngineTest {
     }
 
     private class FakeAlarmScheduler : AlarmScheduler {
+        var allowImmediatePreAlarm = true
         val scheduledAlarms = mutableListOf<ScheduledAlarmEntity>()
         val scheduledPreAlarms = mutableListOf<Pair<ScheduledAlarmEntity, Long>>()
         val immediatePreAlarms = mutableListOf<ScheduledAlarmEntity>()
@@ -287,7 +311,11 @@ class CalendarSyncEngineTest {
         override fun schedulePreAlarmNotification(alarm: ScheduledAlarmEntity, preAlarmTriggerMillis: Long) {
             scheduledPreAlarms.add(alarm to preAlarmTriggerMillis)
         }
-        override fun showPreAlarmNow(alarm: ScheduledAlarmEntity) { immediatePreAlarms.add(alarm) }
+        override fun showPreAlarmNow(alarm: ScheduledAlarmEntity): Boolean {
+            if (!allowImmediatePreAlarm) return false
+            immediatePreAlarms.add(alarm)
+            return true
+        }
         override fun cancelAllFor(alarm: ScheduledAlarmEntity) { cancelledAlarms.add(alarm) }
     }
 }

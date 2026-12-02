@@ -33,8 +33,9 @@ class PreAlarmReceiver : BroadcastReceiver(), KoinComponent {
                     Log.d(TAG, "Skipping pre-alarm for $occurrenceKey in status ${alarm.status}")
                     return@launch
                 }
-                notifications.showPreAlarmNotification(alarm)
-                scheduledAlarmDao.updateStatus(occurrenceKey, AlarmStatus.PRE_ALARM_SHOWN)
+                if (notifications.showPreAlarmNotification(alarm)) {
+                    scheduledAlarmDao.updateStatus(occurrenceKey, AlarmStatus.PRE_ALARM_SHOWN)
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Error showing pre-alarm notification for $occurrenceKey", e)
             } finally {

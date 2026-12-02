@@ -14,7 +14,7 @@ interface AlarmScheduler {
     fun scheduleAlarm(alarm: ScheduledAlarmEntity)
     fun scheduleSnoozeAlarm(alarm: ScheduledAlarmEntity, snoozeTriggerMillis: Long)
     fun schedulePreAlarmNotification(alarm: ScheduledAlarmEntity, preAlarmTriggerMillis: Long)
-    fun showPreAlarmNow(alarm: ScheduledAlarmEntity)
+    fun showPreAlarmNow(alarm: ScheduledAlarmEntity): Boolean
     fun cancelAllFor(alarm: ScheduledAlarmEntity)
 }
 
@@ -79,8 +79,8 @@ class AndroidAlarmScheduler(
         }
     }
 
-    override fun showPreAlarmNow(alarm: ScheduledAlarmEntity) {
-        notifications.showPreAlarmNotification(alarm)
+    override fun showPreAlarmNow(alarm: ScheduledAlarmEntity): Boolean {
+        return notifications.showPreAlarmNotification(alarm)
     }
 
     override fun cancelAllFor(alarm: ScheduledAlarmEntity) {

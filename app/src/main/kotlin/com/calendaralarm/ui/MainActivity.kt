@@ -1,7 +1,9 @@
 package com.calendaralarm.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,9 +23,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -86,6 +93,7 @@ private fun CalendarAlarmRoot(
     onCalendarPermissionGranted: () -> Unit,
 ) {
     val context = LocalContext.current
+    val activity = context as? Activity
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -94,9 +102,19 @@ private fun CalendarAlarmRoot(
     val rulesViewModel: RulesViewModel = koinViewModel()
     val settingsViewModel: SettingsViewModel = koinViewModel()
 
+    var permissionRefreshTick by remember { mutableIntStateOf(0) }
+
+    val openNotificationSettings = {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+        context.startActivity(intent)
+    }
+
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        permissionRefreshTick++
         if (granted) {
             onCalendarPermissionGranted()
             upcomingViewModel.refreshPermissionsAndSync()
@@ -107,8 +125,23 @@ private fun CalendarAlarmRoot(
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        settingsViewModel.refreshCalendars()
+    ) { granted ->
+        permissionRefreshTick++
+        if (granted) {
+            upcomingViewModel.refreshPermissionsAndSync()
+            settingsViewModel.refreshCalendars()
+        } else {
+            upcomingViewModel.refreshPermissions()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            ) {
+                openNotificationSettings()
+            }
+        }
     }
 
     val requestCalendarPermission = {
@@ -116,7 +149,18 @@ private fun CalendarAlarmRoot(
     }
     val requestNotificationPermission = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            val runtimeGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (runtimeGranted) {
+                // Runtime permission is granted, so notifications must be turned off in system settings.
+                openNotificationSettings()
+            } else {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            openNotificationSettings()
         }
     }
     val openExactAlarmSettings = {
@@ -160,6 +204,7 @@ private fun CalendarAlarmRoot(
                 UpcomingScreen(
                     viewModel = upcomingViewModel,
                     onRequestCalendarPermission = requestCalendarPermission,
+                    onRequestNotificationPermission = requestNotificationPermission,
                     onNavigateToRules = {
                         navController.navigate(TopDestination.RULES.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -178,6 +223,7 @@ private fun CalendarAlarmRoot(
             composable(TopDestination.SETTINGS.route) {
                 SettingsScreen(
                     viewModel = settingsViewModel,
+                    permissionRefreshTick = permissionRefreshTick,
                     onRequestCalendarPermission = requestCalendarPermission,
                     onRequestNotificationPermission = requestNotificationPermission,
                 )
