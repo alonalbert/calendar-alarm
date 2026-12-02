@@ -1,14 +1,19 @@
 package com.calendaralarm.alarm
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.text.format.DateFormat
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.calendaralarm.R
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.ui.MainActivity
@@ -20,6 +25,18 @@ class AlarmNotifications(
 ) {
     private val notificationManager: NotificationManager
         get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    fun canPostNotifications(): Boolean {
+        val hasRuntimePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        return hasRuntimePermission && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
 
     fun ensureChannels() {
         val ringingChannel = NotificationChannel(
@@ -114,6 +131,7 @@ class AlarmNotifications(
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(0, "Snooze", snoozePendingIntent)
@@ -121,7 +139,11 @@ class AlarmNotifications(
             .build()
     }
 
-    fun showPreAlarmNotification(alarm: ScheduledAlarmEntity) {
+    fun showPreAlarmNotification(alarm: ScheduledAlarmEntity): Boolean {
+        if (!canPostNotifications()) {
+            Log.w(TAG, "Cannot show pre-alarm notification for ${alarm.occurrenceKey}: notifications disabled or permission denied")
+            return false
+        }
         ensureChannels()
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -166,11 +188,13 @@ class AlarmNotifications(
             .addAction(0, "Cancel alarm", cancelPendingIntent)
             .build()
 
-        try {
+        return try {
             NotificationManagerCompat.from(context)
                 .notify(preAlarmNotificationId(alarm.requestCode), notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "POST_NOTIFICATIONS not granted when showing pre-alarm notification", e)
+            false
         }
     }
 
@@ -179,6 +203,10 @@ class AlarmNotifications(
     }
 
     fun showMissedAlarmNotification(eventTitle: String, eventStartMillis: Long, requestCode: Int) {
+        if (!canPostNotifications()) {
+            Log.w(TAG, "Cannot show missed alarm notification: notifications disabled or permission denied")
+            return
+        }
         ensureChannels()
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -202,8 +230,8 @@ class AlarmNotifications(
         try {
             NotificationManagerCompat.from(context)
                 .notify(missedAlarmNotificationId(requestCode), notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted
+        } catch (e: SecurityException) {
+            Log.w(TAG, "POST_NOTIFICATIONS not granted when showing missed alarm notification", e)
         }
     }
 
@@ -211,6 +239,8 @@ class AlarmNotifications(
         DateFormat.getTimeFormat(context).format(Date(timeMillis))
 
     companion object {
+        private const val TAG = "AlarmNotifications"
+
         const val CHANNEL_ALARM_RINGING = "alarm_ringing"
         const val CHANNEL_PRE_ALARM = "pre_alarm_notice"
         const val CHANNEL_MISSED_ALARM = "alarm_missed"

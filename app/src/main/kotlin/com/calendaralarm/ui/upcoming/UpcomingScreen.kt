@@ -37,6 +37,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -48,6 +49,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calendaralarm.data.db.AlarmStatus
 import com.calendaralarm.data.db.ScheduledAlarmEntity
@@ -62,11 +66,23 @@ import java.util.Locale
 fun UpcomingScreen(
     viewModel: UpcomingViewModel,
     onRequestCalendarPermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
     onNavigateToRules: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -122,6 +138,18 @@ fun UpcomingScreen(
                         description = "Grant access to your Google Calendar so Calendar Alarm can match events against your rules and schedule alarms automatically.",
                         actionLabel = "Grant Calendar Access",
                         onAction = onRequestCalendarPermission,
+                    )
+                }
+            }
+
+            if (!state.hasNotificationPermission) {
+                item {
+                    PermissionBannerCard(
+                        title = "Notification access required",
+                        description = "Allow notifications so Calendar Alarm can display pre-alarm notices and ringing alarm controls when alarms fire.",
+                        actionLabel = "Allow Notifications",
+                        onAction = onRequestNotificationPermission,
+                        isWarning = true,
                     )
                 }
             }

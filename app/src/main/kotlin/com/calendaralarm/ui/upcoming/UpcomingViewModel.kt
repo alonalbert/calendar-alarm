@@ -2,6 +2,7 @@ package com.calendaralarm.ui.upcoming
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.calendaralarm.alarm.AlarmNotifications
 import com.calendaralarm.alarm.AlarmScheduler
 import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.AlarmRuleDao
@@ -21,6 +22,7 @@ data class UpcomingUiState(
     val alarms: List<ScheduledAlarmEntity> = emptyList(),
     val ruleCount: Int = 0,
     val hasCalendarPermission: Boolean = false,
+    val hasNotificationPermission: Boolean = true,
     val canScheduleExactAlarms: Boolean = true,
     val isSyncing: Boolean = false,
     val lastSyncMessage: String? = null,
@@ -31,6 +33,7 @@ class UpcomingViewModel(
     private val alarmRuleDao: AlarmRuleDao,
     private val calendarRepository: CalendarRepository,
     private val alarmScheduler: AlarmScheduler,
+    private val alarmNotifications: AlarmNotifications,
     private val syncEngine: CalendarSyncEngine,
     private val clock: Clock,
 ) : ViewModel() {
@@ -50,6 +53,7 @@ class UpcomingViewModel(
             alarms = alarms,
             ruleCount = rules.size,
             hasCalendarPermission = calendarRepository.hasCalendarPermission(),
+            hasNotificationPermission = alarmNotifications.canPostNotifications(),
             canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
             isSyncing = syncing,
             lastSyncMessage = message,
@@ -59,9 +63,14 @@ class UpcomingViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = UpcomingUiState(
             hasCalendarPermission = calendarRepository.hasCalendarPermission(),
+            hasNotificationPermission = alarmNotifications.canPostNotifications(),
             canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
         ),
     )
+
+    fun refreshPermissions() {
+        permissionTick.value++
+    }
 
     fun refreshPermissionsAndSync() {
         permissionTick.value++

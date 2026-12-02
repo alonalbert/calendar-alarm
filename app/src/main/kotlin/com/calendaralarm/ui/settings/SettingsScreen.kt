@@ -50,8 +50,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,7 +64,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calendaralarm.ui.theme.AppIcons
 
@@ -79,14 +85,28 @@ private data class NumberDialogSpec(
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    permissionRefreshTick: Int,
     onRequestCalendarPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = state.settings
 
     var numberDialog by remember { mutableStateOf<NumberDialogSpec?>(null) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick++
+                viewModel.refreshCalendars()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCalendars()
@@ -112,8 +132,8 @@ fun SettingsScreen(
         }
     }
 
-    val hasNotificationPerm = remember(state.hasCalendarPermission) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val hasNotificationPerm = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
+        val hasRuntimePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
@@ -121,15 +141,16 @@ fun SettingsScreen(
         } else {
             true
         }
+        hasRuntimePermission && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
-    val canExactAlarm = remember(state.hasCalendarPermission) {
+    val canExactAlarm = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
         } else {
             true
         }
     }
-    val canFullScreen = remember(state.hasCalendarPermission) {
+    val canFullScreen = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .canUseFullScreenIntent()
@@ -137,7 +158,7 @@ fun SettingsScreen(
             true
         }
     }
-    val ignoringBatteryOpt = remember(state.hasCalendarPermission) {
+    val ignoringBatteryOpt = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
             .isIgnoringBatteryOptimizations(context.packageName)
     }
