@@ -1,0 +1,589 @@
+package com.calendaralarm.ui.settings
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calendaralarm.ui.theme.AppIcons
+
+private data class NumberDialogSpec(
+    val title: String,
+    val label: String,
+    val currentValue: Int,
+    val minValue: Int,
+    val maxValue: Int,
+    val onConfirm: (Int) -> Unit,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onRequestCalendarPermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+) {
+    val context = LocalContext.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val settings = state.settings
+
+    var numberDialog by remember { mutableStateOf<NumberDialogSpec?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshCalendars()
+    }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (pickedUri != null) {
+                val title = RingtoneManager.getRingtone(context, pickedUri)?.getTitle(context)
+                    ?: "Custom ringtone"
+                viewModel.updateDefaultRingtone(pickedUri.toString(), title)
+            } else {
+                viewModel.updateDefaultRingtone(null, "System default alarm")
+            }
+        }
+    }
+
+    val hasNotificationPerm = remember(state.hasCalendarPermission) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+    val canExactAlarm = remember(state.hasCalendarPermission) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+        } else {
+            true
+        }
+    }
+    val canFullScreen = remember(state.hasCalendarPermission) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .canUseFullScreenIntent()
+        } else {
+            true
+        }
+    }
+    val ignoringBatteryOpt = remember(state.hasCalendarPermission) {
+        (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("Settings") })
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Section 1: Global Alarm Defaults
+            item {
+                SettingsSectionCard(title = "Global Alarm Defaults") {
+                    SettingsRow(
+                        title = "Default reminder time",
+                        subtitle = "${settings.defaultLeadTimeMinutes} minutes before event start",
+                        onClick = {
+                            numberDialog = NumberDialogSpec(
+                                title = "Default Reminder Time",
+                                label = "Minutes before event start",
+                                currentValue = settings.defaultLeadTimeMinutes,
+                                minValue = 0,
+                                maxValue = 1440,
+                                onConfirm = viewModel::updateDefaultLeadTime,
+                            )
+                        },
+                    )
+                    HorizontalDivider()
+                    SettingsRow(
+                        title = "Default pre-alarm notification",
+                        subtitle = if (settings.defaultPreAlarmNotificationMinutes == 0) {
+                            "Disabled (overridable per rule)"
+                        } else {
+                            "${settings.defaultPreAlarmNotificationMinutes} minutes before alarm fires"
+                        },
+                        onClick = {
+                            numberDialog = NumberDialogSpec(
+                                title = "Pre-Alarm Notification",
+                                label = "Minutes before alarm (0 = off)",
+                                currentValue = settings.defaultPreAlarmNotificationMinutes,
+                                minValue = 0,
+                                maxValue = 1440,
+                                onConfirm = viewModel::updateDefaultPreAlarmNotificationMinutes,
+                            )
+                        },
+                    )
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Default Alarm Ringtone")
+                                    val current = settings.defaultRingtoneUri?.let { Uri.parse(it) }
+                                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current)
+                                }
+                                ringtonePickerLauncher.launch(pickerIntent)
+                            }
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Default alarm ringtone", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = settings.defaultRingtoneTitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = AppIcons.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+
+            // Section 2: Alarm Behavior (Google Clock-style)
+            item {
+                SettingsSectionCard(title = "Alarm Behavior") {
+                    SettingsRow(
+                        title = "Snooze length",
+                        subtitle = "${settings.snoozeMinutes} minutes",
+                        onClick = {
+                            numberDialog = NumberDialogSpec(
+                                title = "Snooze Length",
+                                label = "Minutes",
+                                currentValue = settings.snoozeMinutes,
+                                minValue = 1,
+                                maxValue = 60,
+                                onConfirm = viewModel::updateSnoozeMinutes,
+                            )
+                        },
+                    )
+                    HorizontalDivider()
+                    SettingsRow(
+                        title = "Silence after",
+                        subtitle = "${settings.autoSilenceMinutes} minutes",
+                        onClick = {
+                            numberDialog = NumberDialogSpec(
+                                title = "Auto-Silence After",
+                                label = "Minutes",
+                                currentValue = settings.autoSilenceMinutes,
+                                minValue = 1,
+                                maxValue = 60,
+                                onConfirm = viewModel::updateAutoSilenceMinutes,
+                            )
+                        },
+                    )
+                    HorizontalDivider()
+                    SettingsSwitchRow(
+                        title = "Vibrate on alarm",
+                        subtitle = "Uses Android alarm vibration channel",
+                        checked = settings.vibrateEnabled,
+                        onCheckedChange = viewModel::updateVibrateEnabled,
+                    )
+                    HorizontalDivider()
+                    SettingsSwitchRow(
+                        title = "Gradually increase volume",
+                        subtitle = "Ramp alarm volume smoothly over 30 seconds",
+                        checked = settings.gradualVolumeEnabled,
+                        onCheckedChange = viewModel::updateGradualVolumeEnabled,
+                    )
+                    HorizontalDivider()
+                    SettingsRow(
+                        title = "Sync lookahead window",
+                        subtitle = "Next ${settings.lookaheadDays} days (recurring events mirror their RRULE)",
+                        onClick = {
+                            numberDialog = NumberDialogSpec(
+                                title = "Lookahead Window",
+                                label = "Days ahead to schedule",
+                                currentValue = settings.lookaheadDays,
+                                minValue = 1,
+                                maxValue = 60,
+                                onConfirm = viewModel::updateLookaheadDays,
+                            )
+                        },
+                    )
+                }
+            }
+
+            // Section 3: Monitored Calendars
+            item {
+                SettingsSectionCard(title = "Monitored Calendars") {
+                    if (!state.hasCalendarPermission) {
+                        Text(
+                            text = "Grant calendar permission to choose which calendars are monitored.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (state.calendars.isEmpty()) {
+                        Text(
+                            text = "No calendars found on this device.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (settings.selectedCalendarIds == null) {
+                                    "Default: all visible Google Calendars"
+                                } else {
+                                    "Custom selection (${settings.selectedCalendarIds.size} selected)"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (settings.selectedCalendarIds != null) {
+                                TextButton(onClick = viewModel::resetCalendarsToGoogleDefault) {
+                                    Text("Reset")
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        state.calendars.forEachIndexed { index, cal ->
+                            val isSelected = if (settings.selectedCalendarIds == null) {
+                                cal.isGoogleCalendar && cal.isVisible
+                            } else {
+                                cal.id in settings.selectedCalendarIds
+                            }
+                            if (index > 0) HorizontalDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.toggleCalendar(cal.id, !isSelected) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(cal.color)),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = cal.displayName.ifBlank { cal.accountName },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    val tag = if (cal.isGoogleCalendar) "Google" else cal.accountType
+                                    Text(
+                                        text = "${cal.accountName} • $tag",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked -> viewModel.toggleCalendar(cal.id, checked) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 4: Permissions & Reliability
+            item {
+                SettingsSectionCard(title = "Permissions & Reliability") {
+                    PermissionStatusRow(
+                        title = "Calendar access",
+                        granted = state.hasCalendarPermission,
+                        actionLabel = "Grant",
+                        onAction = onRequestCalendarPermission,
+                    )
+                    HorizontalDivider()
+                    PermissionStatusRow(
+                        title = "Notifications",
+                        granted = hasNotificationPerm,
+                        actionLabel = "Grant",
+                        onAction = onRequestNotificationPermission,
+                    )
+                    HorizontalDivider()
+                    PermissionStatusRow(
+                        title = "Alarms & reminders (exact)",
+                        granted = canExactAlarm,
+                        actionLabel = "Settings",
+                        onAction = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                                context.startActivity(intent)
+                            }
+                        },
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        HorizontalDivider()
+                        PermissionStatusRow(
+                            title = "Full-screen alarm screen",
+                            granted = canFullScreen,
+                            actionLabel = "Settings",
+                            onAction = {
+                                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                                context.startActivity(intent)
+                            },
+                        )
+                    }
+                    HorizontalDivider()
+                    PermissionStatusRow(
+                        title = "Unrestricted background battery",
+                        granted = ignoringBatteryOpt,
+                        actionLabel = "Allow",
+                        onAction = {
+                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            context.startActivity(intent)
+                        },
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+
+    numberDialog?.let { spec ->
+        var text by remember(spec) { mutableStateOf(spec.currentValue.toString()) }
+        AlertDialog(
+            onDismissRequest = { numberDialog = null },
+            title = { Text(spec.title) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { input -> text = input.filter { it.isDigit() } },
+                    label = { Text(spec.label) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = text.toIntOrNull()?.coerceIn(spec.minValue, spec.maxValue)
+                        if (parsed != null) {
+                            spec.onConfirm(parsed)
+                        }
+                        numberDialog = null
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { numberDialog = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+    ) {
+        Text(text = title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(
+    title: String,
+    granted: Boolean,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (granted) {
+            Text(
+                text = "Active",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            OutlinedButton(onClick = onAction) {
+                Text(actionLabel)
+            }
+        }
+    }
+}

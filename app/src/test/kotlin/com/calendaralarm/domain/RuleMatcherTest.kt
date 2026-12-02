@@ -1,0 +1,108 @@
+package com.calendaralarm.domain
+
+import com.calendaralarm.data.db.AlarmRuleEntity
+import com.calendaralarm.data.db.MatchType
+import com.calendaralarm.data.settings.GlobalSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RuleMatcherTest {
+
+    private val matcher = RuleMatcher()
+    private val defaultSettings = GlobalSettings(
+        defaultLeadTimeMinutes = 10,
+        defaultRingtoneUri = "content://alarm/default",
+        defaultPreAlarmNotificationMinutes = 15,
+    )
+
+    @Test
+    fun containsMatchRespectsCaseSensitivity() {
+        val insensitive = AlarmRuleEntity(id = 1, pattern = "standup", matchType = MatchType.CONTAINS, caseSensitive = false)
+        val sensitive = AlarmRuleEntity(id = 2, pattern = "standup", matchType = MatchType.CONTAINS, caseSensitive = true)
+
+        assertTrue(matcher.matches("Daily Standup", insensitive))
+        assertFalse(matcher.matches("Daily Standup", sensitive))
+        assertTrue(matcher.matches("daily standup", sensitive))
+    }
+
+    @Test
+    fun regexStartsWithAndExactModesWork() {
+        val regexRule = AlarmRuleEntity(id = 1, pattern = "^Flight\\s+[A-Z]{2}\\d+", matchType = MatchType.REGEX)
+        val startsWithRule = AlarmRuleEntity(id = 2, pattern = "1:1", matchType = MatchType.STARTS_WITH)
+        val exactRule = AlarmRuleEntity(id = 3, pattern = "Dentist", matchType = MatchType.EXACT)
+
+        assertTrue(matcher.matches("Flight UA123 to SFO", regexRule))
+        assertFalse(matcher.matches("My Flight to NYC", regexRule))
+
+        assertTrue(matcher.matches("1:1 with Alex", startsWithRule))
+        assertFalse(matcher.matches("Weekly 1:1", startsWithRule))
+
+        assertTrue(matcher.matches("dentist", exactRule))
+        assertFalse(matcher.matches("Dentist Appointment", exactRule))
+    }
+
+    @Test
+    fun invalidRegexReturnsFalseWithoutThrowing() {
+        val badRegex = AlarmRuleEntity(id = 1, pattern = "[unclosed(", matchType = MatchType.REGEX)
+        assertFalse(matcher.matches("Anything", badRegex))
+        assertNotNull(matcher.validatePattern("[unclosed(", MatchType.REGEX))
+        assertNull(matcher.validatePattern("^Standup$", MatchType.REGEX))
+    }
+
+    @Test
+    fun highestPriorityRuleWinsAndResolvesOverridesVsDefaults() {
+        val lowPriority = AlarmRuleEntity(
+            id = 1,
+            name = "General",
+            pattern = "Meeting",
+            priority = 2,
+            leadTimeMinutes = 5,
+            ringtoneUri = "content://alarm/low",
+            preAlarmNotificationMinutes = 5,
+        )
+        val highPriority = AlarmRuleEntity(
+            id = 2,
+            name = "Urgent",
+            pattern = "Urgent",
+            priority = 0,
+            leadTimeMinutes = 30,
+            ringtoneUri = null, // inherit global default
+            preAlarmNotificationMinutes = 0, // explicitly disable pre-alarm
+        )
+        val disabledHighest = AlarmRuleEntity(
+            id = 3,
+            name = "Disabled",
+            pattern = "Urgent",
+            priority = -1,
+            enabled = false,
+            leadTimeMinutes = 60,
+        )
+
+        val resolved = matcher.findBestMatch(
+            title = "Urgent Architecture Meeting",
+            orderedRules = listOf(lowPriority, highPriority, disabledHighest),
+            settings = defaultSettings,
+        )
+
+        assertNotNull(resolved)
+        assertEquals(2L, resolved!!.rule.id)
+        assertEquals(30, resolved.leadTimeMinutes)
+        assertEquals("content://alarm/default", resolved.ringtoneUri)
+        assertEquals(0, resolved.preAlarmNotificationMinutes)
+    }
+
+    @Test
+    fun ruleWithoutOverridesInheritsAllGlobalDefaults() {
+        val rule = AlarmRuleEntity(id = 1, pattern = "Standup")
+        val resolved = matcher.findBestMatch("Team Standup", listOf(rule), defaultSettings)
+
+        assertNotNull(resolved)
+        assertEquals(10, resolved!!.leadTimeMinutes)
+        assertEquals("content://alarm/default", resolved.ringtoneUri)
+        assertEquals(15, resolved.preAlarmNotificationMinutes)
+    }
+}

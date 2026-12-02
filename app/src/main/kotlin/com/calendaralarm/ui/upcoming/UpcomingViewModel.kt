@@ -1,0 +1,108 @@
+package com.calendaralarm.ui.upcoming
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.calendaralarm.alarm.AlarmScheduler
+import com.calendaralarm.data.calendar.CalendarRepository
+import com.calendaralarm.data.db.AlarmRuleDao
+import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.data.db.ScheduledAlarmDao
+import com.calendaralarm.data.db.ScheduledAlarmEntity
+import com.calendaralarm.domain.CalendarSyncEngine
+import com.calendaralarm.domain.Clock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class UpcomingUiState(
+    val alarms: List<ScheduledAlarmEntity> = emptyList(),
+    val ruleCount: Int = 0,
+    val hasCalendarPermission: Boolean = false,
+    val canScheduleExactAlarms: Boolean = true,
+    val isSyncing: Boolean = false,
+    val lastSyncMessage: String? = null,
+)
+
+class UpcomingViewModel(
+    private val scheduledAlarmDao: ScheduledAlarmDao,
+    private val alarmRuleDao: AlarmRuleDao,
+    private val calendarRepository: CalendarRepository,
+    private val alarmScheduler: AlarmScheduler,
+    private val syncEngine: CalendarSyncEngine,
+    private val clock: Clock,
+) : ViewModel() {
+
+    private val isSyncing = MutableStateFlow(false)
+    private val permissionTick = MutableStateFlow(0)
+    private val lastSyncMessage = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<UpcomingUiState> = combine(
+        scheduledAlarmDao.observeUpcoming(clock.nowMillis() - 60_000L),
+        alarmRuleDao.observeAll(),
+        isSyncing,
+        permissionTick,
+        lastSyncMessage,
+    ) { alarms, rules, syncing, _, message ->
+        UpcomingUiState(
+            alarms = alarms,
+            ruleCount = rules.size,
+            hasCalendarPermission = calendarRepository.hasCalendarPermission(),
+            canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
+            isSyncing = syncing,
+            lastSyncMessage = message,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = UpcomingUiState(
+            hasCalendarPermission = calendarRepository.hasCalendarPermission(),
+            canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
+        ),
+    )
+
+    fun refreshPermissionsAndSync() {
+        permissionTick.value++
+        syncNow()
+    }
+
+    fun syncNow() {
+        if (isSyncing.value) return
+        viewModelScope.launch {
+            isSyncing.value = true
+            try {
+                val result = syncEngine.sync()
+                lastSyncMessage.value = if (calendarRepository.hasCalendarPermission()) {
+                    "Synced ${result.evaluatedInstances} events"
+                } else {
+                    null
+                }
+            } finally {
+                isSyncing.value = false
+                permissionTick.value++
+            }
+        }
+    }
+
+    fun toggleOccurrenceEnabled(alarm: ScheduledAlarmEntity, enabled: Boolean) {
+        viewModelScope.launch {
+            if (enabled) {
+                scheduledAlarmDao.updateStatus(
+                    occurrenceKey = alarm.occurrenceKey,
+                    status = AlarmStatus.SCHEDULED,
+                    snoozeUntilMillis = null,
+                )
+                syncEngine.sync()
+            } else {
+                alarmScheduler.cancelAllFor(alarm)
+                scheduledAlarmDao.updateStatus(
+                    occurrenceKey = alarm.occurrenceKey,
+                    status = AlarmStatus.CANCELLED_BY_USER,
+                    snoozeUntilMillis = null,
+                )
+            }
+        }
+    }
+}
