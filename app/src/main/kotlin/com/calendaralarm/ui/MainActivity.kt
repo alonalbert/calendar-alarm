@@ -1,20 +1,25 @@
 package com.calendaralarm.ui
 
-import android.Manifest
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.Manifest.permission.READ_CALENDAR
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.S
+import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.Bundle
-import android.provider.Settings
+import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+import android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+import android.provider.Settings.EXTRA_APP_PACKAGE
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.Icons.Rounded
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -41,7 +46,8 @@ import com.calendaralarm.ui.rules.RulesScreen
 import com.calendaralarm.ui.rules.RulesViewModel
 import com.calendaralarm.ui.settings.SettingsScreen
 import com.calendaralarm.ui.settings.SettingsViewModel
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.Alarm
+import com.calendaralarm.ui.theme.AppIcons.Rule
 import com.calendaralarm.ui.theme.CalendarAlarmTheme
 import com.calendaralarm.ui.upcoming.UpcomingScreen
 import com.calendaralarm.ui.upcoming.UpcomingViewModel
@@ -54,9 +60,9 @@ private enum class TopDestination(
     val label: String,
     val icon: ImageVector,
 ) {
-    UPCOMING("upcoming", "Alarms", AppIcons.Alarm),
-    RULES("rules", "Rules", AppIcons.Rule),
-    SETTINGS("settings", "Settings", Icons.Rounded.Settings),
+    UPCOMING("upcoming", "Alarms", Alarm),
+    RULES("rules", "Rules", Rule),
+    SETTINGS("settings", "Settings", Rounded.Settings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -105,14 +111,14 @@ private fun CalendarAlarmRoot(
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
 
     val openNotificationSettings = {
-        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        val intent = Intent(ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(EXTRA_APP_PACKAGE, context.packageName)
         }
         context.startActivity(intent)
     }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = RequestPermission(),
     ) { granted ->
         permissionRefreshTick++
         if (granted) {
@@ -124,7 +130,7 @@ private fun CalendarAlarmRoot(
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = RequestPermission(),
     ) { granted ->
         permissionRefreshTick++
         if (granted) {
@@ -132,11 +138,11 @@ private fun CalendarAlarmRoot(
             settingsViewModel.refreshCalendars()
         } else {
             upcomingViewModel.refreshPermissions()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            if (SDK_INT >= TIRAMISU &&
                 activity != null &&
                 !ActivityCompat.shouldShowRequestPermissionRationale(
                     activity,
-                    Manifest.permission.POST_NOTIFICATIONS,
+                    POST_NOTIFICATIONS,
                 )
             ) {
                 openNotificationSettings()
@@ -145,27 +151,27 @@ private fun CalendarAlarmRoot(
     }
 
     val requestCalendarPermission = {
-        calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+        calendarPermissionLauncher.launch(READ_CALENDAR)
     }
     val requestNotificationPermission = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (SDK_INT >= TIRAMISU) {
             val runtimeGranted = ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
+                POST_NOTIFICATIONS,
+            ) == PERMISSION_GRANTED
             if (runtimeGranted) {
                 // Runtime permission is granted, so notifications must be turned off in system settings.
                 openNotificationSettings()
             } else {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                notificationPermissionLauncher.launch(POST_NOTIFICATIONS)
             }
         } else {
             openNotificationSettings()
         }
     }
     val openExactAlarmSettings = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+        if (SDK_INT >= S) {
+            val intent = Intent(ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                 data = Uri.parse("package:${context.packageName}")
             }
             context.startActivity(intent)

@@ -2,7 +2,12 @@ package com.calendaralarm.domain
 
 import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.MatchType
+import com.calendaralarm.data.db.MatchType.CONTAINS
+import com.calendaralarm.data.db.MatchType.EXACT
+import com.calendaralarm.data.db.MatchType.REGEX
+import com.calendaralarm.data.db.MatchType.STARTS_WITH
 import com.calendaralarm.data.settings.GlobalSettings
+import kotlin.text.RegexOption.IGNORE_CASE
 
 data class ResolvedAlarmConfig(
     val rule: AlarmRuleEntity,
@@ -23,10 +28,10 @@ class RuleMatcher {
         if (pattern.isEmpty()) return false
 
         return when (rule.matchType) {
-            MatchType.CONTAINS -> title.contains(pattern, ignoreCase = !rule.caseSensitive)
-            MatchType.STARTS_WITH -> title.startsWith(pattern, ignoreCase = !rule.caseSensitive)
-            MatchType.EXACT -> title.equals(pattern, ignoreCase = !rule.caseSensitive)
-            MatchType.REGEX -> matchesRegex(title, pattern, rule.caseSensitive)
+            CONTAINS -> title.contains(pattern, ignoreCase = !rule.caseSensitive)
+            STARTS_WITH -> title.startsWith(pattern, ignoreCase = !rule.caseSensitive)
+            EXACT -> title.equals(pattern, ignoreCase = !rule.caseSensitive)
+            REGEX -> matchesRegex(title, pattern, rule.caseSensitive)
         }
     }
 
@@ -57,7 +62,7 @@ class RuleMatcher {
      */
     fun validatePattern(pattern: String, matchType: MatchType): String? {
         if (pattern.isBlank()) return "Pattern cannot be empty"
-        if (matchType == MatchType.REGEX) {
+        if (matchType == REGEX) {
             return try {
                 Regex(pattern)
                 null
@@ -70,7 +75,7 @@ class RuleMatcher {
 
     private fun matchesRegex(title: String, pattern: String, caseSensitive: Boolean): Boolean {
         return try {
-            val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+            val options = if (caseSensitive) emptySet() else setOf(IGNORE_CASE)
             Regex(pattern, options).containsMatchIn(title)
         } catch (_: Exception) {
             // Malformed regex never crashes sync

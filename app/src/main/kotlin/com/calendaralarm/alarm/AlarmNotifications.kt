@@ -1,20 +1,44 @@
 package com.calendaralarm.alarm
 
-import android.Manifest
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.NotificationManager.IMPORTANCE_DEFAULT
+import android.app.NotificationManager.IMPORTANCE_HIGH
 import android.app.PendingIntent
+import android.app.PendingIntent.FLAG_IMMUTABLE
+import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Context
+import android.content.Context.NOTIFICATION_SERVICE
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+import android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.TIRAMISU
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat.BigTextStyle
+import androidx.core.app.NotificationCompat.Builder
+import androidx.core.app.NotificationCompat.CATEGORY_ALARM
+import androidx.core.app.NotificationCompat.CATEGORY_REMINDER
+import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
+import androidx.core.app.NotificationCompat.PRIORITY_DEFAULT
+import androidx.core.app.NotificationCompat.PRIORITY_MAX
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.calendaralarm.R
+import com.calendaralarm.alarm.AlarmExtras.ACTION_CANCEL_PRE_ALARM
+import com.calendaralarm.alarm.AlarmExtras.ACTION_DISMISS_ALARM
+import com.calendaralarm.alarm.AlarmExtras.ACTION_SNOOZE_ALARM
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.ui.MainActivity
 import com.calendaralarm.ui.ringing.AlarmRingingActivity
@@ -24,14 +48,14 @@ class AlarmNotifications(
     private val context: Context,
 ) {
     private val notificationManager: NotificationManager
-        get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        get() = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
     fun canPostNotifications(): Boolean {
-        val hasRuntimePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val hasRuntimePermission = if (SDK_INT >= TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
+                POST_NOTIFICATIONS,
+            ) == PERMISSION_GRANTED
         } else {
             true
         }
@@ -42,7 +66,7 @@ class AlarmNotifications(
         val ringingChannel = NotificationChannel(
             CHANNEL_ALARM_RINGING,
             "Calendar Alarms",
-            NotificationManager.IMPORTANCE_HIGH,
+            IMPORTANCE_HIGH,
         ).apply {
             description = "Full-screen calendar alarms ringing on the Alarm audio channel"
             // Sound & vibration are driven directly by AlarmPlaybackService on USAGE_ALARM
@@ -55,7 +79,7 @@ class AlarmNotifications(
         val preAlarmChannel = NotificationChannel(
             CHANNEL_PRE_ALARM,
             "Upcoming Alarm Notice",
-            NotificationManager.IMPORTANCE_DEFAULT,
+            IMPORTANCE_DEFAULT,
         ).apply {
             description = "Shows shortly before an alarm fires with an option to cancel it"
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -64,7 +88,7 @@ class AlarmNotifications(
         val missedChannel = NotificationChannel(
             CHANNEL_MISSED_ALARM,
             "Missed Alarms",
-            NotificationManager.IMPORTANCE_DEFAULT,
+            IMPORTANCE_DEFAULT,
         ).apply {
             description = "Notifications when a calendar alarm timed out without being dismissed"
         }
@@ -84,54 +108,54 @@ class AlarmNotifications(
         ensureChannels()
 
         val fullScreenIntent = Intent(context, AlarmRingingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, occurrenceKey)
-            putExtra(AlarmExtras.EXTRA_EVENT_TITLE, eventTitle)
-            putExtra(AlarmExtras.EXTRA_EVENT_START_MILLIS, eventStartMillis)
-            putExtra(AlarmExtras.EXTRA_RULE_NAME, ruleName)
-            putExtra(AlarmExtras.EXTRA_REQUEST_CODE, requestCode)
+            flags = FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_NO_USER_ACTION
+            putExtra(EXTRA_OCCURRENCE_KEY, occurrenceKey)
+            putExtra(EXTRA_EVENT_TITLE, eventTitle)
+            putExtra(EXTRA_EVENT_START_MILLIS, eventStartMillis)
+            putExtra(EXTRA_RULE_NAME, ruleName)
+            putExtra(EXTRA_REQUEST_CODE, requestCode)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
             requestCode + OFFSET_FULLSCREEN,
             fullScreenIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
         val snoozeIntent = Intent(context, AlarmActionReceiver::class.java).apply {
-            action = AlarmExtras.ACTION_SNOOZE_ALARM
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, occurrenceKey)
+            action = ACTION_SNOOZE_ALARM
+            putExtra(EXTRA_OCCURRENCE_KEY, occurrenceKey)
         }
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode + OFFSET_SNOOZE_ACTION,
             snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
         val dismissIntent = Intent(context, AlarmActionReceiver::class.java).apply {
-            action = AlarmExtras.ACTION_DISMISS_ALARM
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, occurrenceKey)
+            action = ACTION_DISMISS_ALARM
+            putExtra(EXTRA_OCCURRENCE_KEY, occurrenceKey)
         }
         val dismissPendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode + OFFSET_DISMISS_ACTION,
             dismissIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
         val startTimeText = formatTime(eventStartMillis)
 
-        return NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
+        return Builder(context, CHANNEL_ALARM_RINGING)
             .setSmallIcon(R.drawable.ic_alarm_notification)
             .setContentTitle(eventTitle)
             .setContentText("Event starts at $startTimeText")
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(PRIORITY_MAX)
+            .setCategory(CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(0, "Snooze", snoozePendingIntent)
@@ -147,41 +171,41 @@ class AlarmNotifications(
         ensureChannels()
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_CLEAR_TOP
         }
         val openAppPendingIntent = PendingIntent.getActivity(
             context,
             alarm.requestCode + OFFSET_PRE_ALARM_OPEN,
             openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
         val cancelIntent = Intent(context, AlarmActionReceiver::class.java).apply {
-            action = AlarmExtras.ACTION_CANCEL_PRE_ALARM
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
-            putExtra(AlarmExtras.EXTRA_REQUEST_CODE, alarm.requestCode)
+            action = ACTION_CANCEL_PRE_ALARM
+            putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
+            putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
         }
         val cancelPendingIntent = PendingIntent.getBroadcast(
             context,
             alarm.requestCode + OFFSET_PRE_ALARM_CANCEL,
             cancelIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
         val alarmTimeText = formatTime(alarm.alarmTriggerMillis)
         val eventTimeText = formatTime(alarm.instanceStartMillis)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_PRE_ALARM)
+        val notification = Builder(context, CHANNEL_PRE_ALARM)
             .setSmallIcon(R.drawable.ic_alarm_notification)
             .setContentTitle("Upcoming alarm: ${alarm.eventTitle}")
             .setContentText("Alarm at $alarmTimeText • Event starts at $eventTimeText")
             .setStyle(
-                NotificationCompat.BigTextStyle().bigText(
+                BigTextStyle().bigText(
                     "Alarm will ring at $alarmTimeText for \"${alarm.eventTitle}\" (starts at $eventTimeText).",
                 ),
             )
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(CATEGORY_REMINDER)
+            .setPriority(PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openAppPendingIntent)
             .setOngoing(false)
@@ -210,16 +234,16 @@ class AlarmNotifications(
         ensureChannels()
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_CLEAR_TOP
         }
         val openPendingIntent = PendingIntent.getActivity(
             context,
             requestCode + OFFSET_MISSED,
             openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_MISSED_ALARM)
+        val notification = Builder(context, CHANNEL_MISSED_ALARM)
             .setSmallIcon(R.drawable.ic_alarm_notification)
             .setContentTitle("Missed calendar alarm")
             .setContentText("$eventTitle (started at ${formatTime(eventStartMillis)})")

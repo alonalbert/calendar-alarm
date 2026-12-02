@@ -1,13 +1,24 @@
 package com.calendaralarm.ui.rules
 
-import android.app.Activity
+import android.app.Activity.RESULT_OK
 import android.content.Intent
 import android.media.RingtoneManager
+import android.media.RingtoneManager.ACTION_RINGTONE_PICKER
+import android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI
+import android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI
+import android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT
+import android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT
+import android.media.RingtoneManager.EXTRA_RINGTONE_TITLE
+import android.media.RingtoneManager.EXTRA_RINGTONE_TYPE
+import android.media.RingtoneManager.TYPE_ALARM
 import android.net.Uri
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.TIRAMISU
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.End
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,15 +50,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardType.Companion.Number
 import androidx.compose.ui.unit.dp
 import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.MatchType
+import com.calendaralarm.data.db.MatchType.CONTAINS
 import com.calendaralarm.data.settings.GlobalSettings
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.MusicNote
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -64,7 +76,7 @@ fun RuleEditorSheet(
 
     var name by remember(initialRule) { mutableStateOf(initialRule?.name.orEmpty()) }
     var pattern by remember(initialRule) { mutableStateOf(initialRule?.pattern.orEmpty()) }
-    var matchType by remember(initialRule) { mutableStateOf(initialRule?.matchType ?: MatchType.CONTAINS) }
+    var matchType by remember(initialRule) { mutableStateOf(initialRule?.matchType ?: CONTAINS) }
     var caseSensitive by remember(initialRule) { mutableStateOf(initialRule?.caseSensitive ?: false) }
 
     var overrideLeadTime by remember(initialRule) { mutableStateOf(initialRule?.leadTimeMinutes != null) }
@@ -83,14 +95,14 @@ fun RuleEditorSheet(
     var ringtoneTitle by remember(initialRule) { mutableStateOf(initialRule?.ringtoneTitle) }
 
     val ringtonePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
+        contract = StartActivityForResult(),
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        if (result.resultCode == RESULT_OK) {
+            val pickedUri: Uri? = if (SDK_INT >= TIRAMISU) {
+                result.data?.getParcelableExtra(EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
             } else {
                 @Suppress("DEPRECATION")
-                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                result.data?.getParcelableExtra(EXTRA_RINGTONE_PICKED_URI)
             }
             if (pickedUri != null) {
                 ringtoneUri = pickedUri.toString()
@@ -172,8 +184,8 @@ fun RuleEditorSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Text("Case sensitive", style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = caseSensitive, onCheckedChange = { caseSensitive = it })
@@ -208,8 +220,8 @@ fun RuleEditorSheet(
             // Lead time override
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Custom alarm lead time", style = MaterialTheme.typography.bodyLarge)
@@ -227,7 +239,7 @@ fun RuleEditorSheet(
                     value = leadTimeInput,
                     onValueChange = { input -> leadTimeInput = input.filter { it.isDigit() } },
                     label = { Text("Minutes before event start") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -236,8 +248,8 @@ fun RuleEditorSheet(
             // Pre-alarm notification override
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Custom pre-alarm notice", style = MaterialTheme.typography.bodyLarge)
@@ -260,7 +272,7 @@ fun RuleEditorSheet(
                     value = preAlarmInput,
                     onValueChange = { input -> preAlarmInput = input.filter { it.isDigit() } },
                     label = { Text("Minutes before alarm (0 = disable)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -271,8 +283,8 @@ fun RuleEditorSheet(
             // Ringtone override
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Alarm ringtone", style = MaterialTheme.typography.bodyLarge)
@@ -295,19 +307,19 @@ fun RuleEditorSheet(
                     }
                     OutlinedButton(
                         onClick = {
-                            val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Select Alarm Ringtone")
+                            val pickerIntent = Intent(ACTION_RINGTONE_PICKER).apply {
+                                putExtra(EXTRA_RINGTONE_TYPE, TYPE_ALARM)
+                                putExtra(EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                putExtra(EXTRA_RINGTONE_SHOW_SILENT, false)
+                                putExtra(EXTRA_RINGTONE_TITLE, "Select Alarm Ringtone")
                                 val current = ringtoneUri?.let { Uri.parse(it) }
-                                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current)
+                                    ?: RingtoneManager.getDefaultUri(TYPE_ALARM)
+                                putExtra(EXTRA_RINGTONE_EXISTING_URI, current)
                             }
                             ringtonePickerLauncher.launch(pickerIntent)
                         },
                     ) {
-                        Icon(AppIcons.MusicNote, contentDescription = null)
+                        Icon(MusicNote, contentDescription = null)
                         Spacer(modifier = Modifier.padding(2.dp))
                         Text("Pick")
                     }
@@ -318,8 +330,8 @@ fun RuleEditorSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = End,
+                verticalAlignment = CenterVertically,
             ) {
                 TextButton(onClick = onDismiss) {
                     Text("Cancel")

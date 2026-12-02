@@ -2,7 +2,9 @@ package com.calendaralarm.ui.upcoming
 
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.text.format.DateUtils.DAY_IN_MILLIS
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.Icons.Rounded
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
@@ -43,19 +45,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.Center
+import androidx.compose.ui.Alignment.Companion.CenterHorizontally
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.Lifecycle.Event.ON_RESUME
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
+import com.calendaralarm.data.db.AlarmStatus.RINGING
+import com.calendaralarm.data.db.AlarmStatus.SNOOZED
 import com.calendaralarm.data.db.ScheduledAlarmEntity
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.Alarm
+import com.calendaralarm.ui.theme.AppIcons.Repeat
+import com.calendaralarm.ui.theme.AppIcons.Snooze
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,7 +84,7 @@ fun UpcomingScreen(
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
+            if (event == ON_RESUME) {
                 viewModel.refreshPermissions()
             }
         }
@@ -105,7 +113,7 @@ fun UpcomingScreen(
                     if (state.isSyncing) {
                         Box(
                             modifier = Modifier.padding(end = 16.dp),
-                            contentAlignment = Alignment.Center,
+                            contentAlignment = Center,
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
@@ -115,7 +123,7 @@ fun UpcomingScreen(
                     } else {
                         IconButton(onClick = { viewModel.syncNow() }) {
                             Icon(
-                                imageVector = Icons.Rounded.Refresh,
+                                imageVector = Rounded.Refresh,
                                 contentDescription = "Sync calendar now",
                             )
                         }
@@ -231,11 +239,11 @@ private fun NextAlarmHeroCard(
                 .padding(20.dp),
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = AppIcons.Alarm,
+                    imageVector = Alarm,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
@@ -263,7 +271,7 @@ private fun NextAlarmHeroCard(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = Ellipsis,
                 )
             } else {
                 Text(
@@ -320,11 +328,11 @@ private fun UpcomingAlarmCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
@@ -333,28 +341,28 @@ private fun UpcomingAlarmCard(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = Ellipsis,
                     )
                     if (alarm.isRecurring) {
                         Icon(
-                            imageVector = AppIcons.Repeat,
+                            imageVector = Repeat,
                             contentDescription = "Recurring event",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
                     }
-                    if (alarm.status == AlarmStatus.SNOOZED) {
+                    if (alarm.status == SNOOZED) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalAlignment = CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
-                                    imageVector = AppIcons.Snooze,
+                                    imageVector = Snooze,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -380,8 +388,8 @@ private fun UpcomingAlarmCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -395,7 +403,7 @@ private fun UpcomingAlarmCard(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = Ellipsis,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -406,11 +414,11 @@ private fun UpcomingAlarmCard(
                     if (preAlarmTime != null && isEnabled) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Notifications,
+                                imageVector = Rounded.Notifications,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -421,7 +429,7 @@ private fun UpcomingAlarmCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    } else if (alarm.status == AlarmStatus.CANCELLED_BY_USER) {
+                    } else if (alarm.status == CANCELLED_BY_USER) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Skipped for this occurrence",
@@ -436,7 +444,7 @@ private fun UpcomingAlarmCard(
                 Switch(
                     checked = isEnabled,
                     onCheckedChange = onToggleEnabled,
-                    enabled = alarm.status != AlarmStatus.RINGING,
+                    enabled = alarm.status != RINGING,
                 )
             }
         }
@@ -469,11 +477,11 @@ private fun PermissionBannerCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = if (isWarning) Icons.Rounded.Warning else Icons.Rounded.DateRange,
+                    imageVector = if (isWarning) Rounded.Warning else Rounded.DateRange,
                     contentDescription = null,
                 )
                 Text(
@@ -510,7 +518,7 @@ private fun EmptyStateCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
@@ -548,7 +556,7 @@ private fun formatCountdown(deltaMillis: Long): String {
 private fun formatRelativeDate(timeMillis: Long): String {
     return when {
         DateUtils.isToday(timeMillis) -> "Today"
-        DateUtils.isToday(timeMillis - DateUtils.DAY_IN_MILLIS) -> "Tomorrow"
+        DateUtils.isToday(timeMillis - DAY_IN_MILLIS) -> "Tomorrow"
         else -> SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(timeMillis))
     }
 }

@@ -1,7 +1,10 @@
 package com.calendaralarm.domain
 
 import com.calendaralarm.data.db.AlarmRuleEntity
-import com.calendaralarm.data.db.MatchType
+import com.calendaralarm.data.db.MatchType.CONTAINS
+import com.calendaralarm.data.db.MatchType.EXACT
+import com.calendaralarm.data.db.MatchType.REGEX
+import com.calendaralarm.data.db.MatchType.STARTS_WITH
 import com.calendaralarm.data.settings.GlobalSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,8 +24,8 @@ class RuleMatcherTest {
 
     @Test
     fun containsMatchRespectsCaseSensitivity() {
-        val insensitive = AlarmRuleEntity(id = 1, pattern = "standup", matchType = MatchType.CONTAINS, caseSensitive = false)
-        val sensitive = AlarmRuleEntity(id = 2, pattern = "standup", matchType = MatchType.CONTAINS, caseSensitive = true)
+        val insensitive = AlarmRuleEntity(id = 1, pattern = "standup", matchType = CONTAINS, caseSensitive = false)
+        val sensitive = AlarmRuleEntity(id = 2, pattern = "standup", matchType = CONTAINS, caseSensitive = true)
 
         assertTrue(matcher.matches("Daily Standup", insensitive))
         assertFalse(matcher.matches("Daily Standup", sensitive))
@@ -31,9 +34,9 @@ class RuleMatcherTest {
 
     @Test
     fun regexStartsWithAndExactModesWork() {
-        val regexRule = AlarmRuleEntity(id = 1, pattern = "^Flight\\s+[A-Z]{2}\\d+", matchType = MatchType.REGEX)
-        val startsWithRule = AlarmRuleEntity(id = 2, pattern = "1:1", matchType = MatchType.STARTS_WITH)
-        val exactRule = AlarmRuleEntity(id = 3, pattern = "Dentist", matchType = MatchType.EXACT)
+        val regexRule = AlarmRuleEntity(id = 1, pattern = "^Flight\\s+[A-Z]{2}\\d+", matchType = REGEX)
+        val startsWithRule = AlarmRuleEntity(id = 2, pattern = "1:1", matchType = STARTS_WITH)
+        val exactRule = AlarmRuleEntity(id = 3, pattern = "Dentist", matchType = EXACT)
 
         assertTrue(matcher.matches("Flight UA123 to SFO", regexRule))
         assertFalse(matcher.matches("My Flight to NYC", regexRule))
@@ -47,10 +50,10 @@ class RuleMatcherTest {
 
     @Test
     fun invalidRegexReturnsFalseWithoutThrowing() {
-        val badRegex = AlarmRuleEntity(id = 1, pattern = "[unclosed(", matchType = MatchType.REGEX)
+        val badRegex = AlarmRuleEntity(id = 1, pattern = "[unclosed(", matchType = REGEX)
         assertFalse(matcher.matches("Anything", badRegex))
-        assertNotNull(matcher.validatePattern("[unclosed(", MatchType.REGEX))
-        assertNull(matcher.validatePattern("^Standup$", MatchType.REGEX))
+        assertNotNull(matcher.validatePattern("[unclosed(", REGEX))
+        assertNull(matcher.validatePattern("^Standup$", REGEX))
     }
 
     @Test

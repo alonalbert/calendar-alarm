@@ -4,7 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.alarm.AlarmExtras.ACTION_PRE_ALARM_TRIGGER
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
+import com.calendaralarm.data.db.AlarmStatus.PRE_ALARM_SHOWN
+import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,20 +24,20 @@ class PreAlarmReceiver : BroadcastReceiver(), KoinComponent {
     private val notifications: AlarmNotifications by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != AlarmExtras.ACTION_PRE_ALARM_TRIGGER) return
+        if (intent.action != ACTION_PRE_ALARM_TRIGGER) return
 
-        val occurrenceKey = intent.getStringExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY) ?: return
+        val occurrenceKey = intent.getStringExtra(EXTRA_OCCURRENCE_KEY) ?: return
         val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val alarm = scheduledAlarmDao.getByKey(occurrenceKey) ?: return@launch
-                if (alarm.status != AlarmStatus.SCHEDULED) {
+                if (alarm.status != SCHEDULED) {
                     Log.d(TAG, "Skipping pre-alarm for $occurrenceKey in status ${alarm.status}")
                     return@launch
                 }
                 if (notifications.showPreAlarmNotification(alarm)) {
-                    scheduledAlarmDao.updateStatus(occurrenceKey, AlarmStatus.PRE_ALARM_SHOWN)
+                    scheduledAlarmDao.updateStatus(occurrenceKey, PRE_ALARM_SHOWN)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error showing pre-alarm notification for $occurrenceKey", e)

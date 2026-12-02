@@ -2,6 +2,10 @@ package com.calendaralarm.data.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.calendaralarm.data.db.AlarmStatus.PRE_ALARM_SHOWN
+import com.calendaralarm.data.db.AlarmStatus.RINGING
+import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
+import com.calendaralarm.data.db.AlarmStatus.SNOOZED
 
 enum class AlarmStatus {
     SCHEDULED,
@@ -35,15 +39,15 @@ data class ScheduledAlarmEntity(
     val requestCode: Int,
 ) {
     val effectiveTriggerMillis: Long
-        get() = if (status == AlarmStatus.SNOOZED && snoozeUntilMillis != null) {
+        get() = if (status == SNOOZED && snoozeUntilMillis != null) {
             snoozeUntilMillis
         } else {
             alarmTriggerMillis
         }
 
     val isActive: Boolean
-        get() = status == AlarmStatus.SCHEDULED ||
-            status == AlarmStatus.PRE_ALARM_SHOWN ||
-            status == AlarmStatus.SNOOZED ||
-            status == AlarmStatus.RINGING
+        get() = status == SCHEDULED ||
+            status == PRE_ALARM_SHOWN ||
+            status == SNOOZED ||
+            status == RINGING
 }

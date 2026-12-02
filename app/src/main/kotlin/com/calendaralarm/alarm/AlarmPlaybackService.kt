@@ -3,22 +3,41 @@ package com.calendaralarm.alarm
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.media.AudioAttributes
+import android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.media.RingtoneManager.TYPE_ALARM
+import android.media.RingtoneManager.TYPE_NOTIFICATION
+import android.media.RingtoneManager.TYPE_RINGTONE
 import android.net.Uri
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.Q
+import android.os.Build.VERSION_CODES.S
+import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.PowerManager.PARTIAL_WAKE_LOCK
+import android.os.PowerManager.WakeLock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
-import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.alarm.AlarmExtras.ACTION_START_PLAYBACK
+import com.calendaralarm.alarm.AlarmExtras.ACTION_STOP_PLAYBACK
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_RINGTONE_URI
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
+import com.calendaralarm.alarm.AlarmNotifications.Companion.FOREGROUND_RINGING_NOTIFICATION_ID
+import com.calendaralarm.data.db.AlarmStatus.DISMISSED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +73,7 @@ class AlarmPlaybackService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var mediaPlayer: MediaPlayer? = null
-    private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLock: WakeLock? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var crescendoJob: Job? = null
     private var autoSilenceJob: Job? = null
@@ -64,17 +83,17 @@ class AlarmPlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            AlarmExtras.ACTION_STOP_PLAYBACK -> {
+            ACTION_STOP_PLAYBACK -> {
                 stopPlaybackAndSelf()
                 return START_NOT_STICKY
             }
-            AlarmExtras.ACTION_START_PLAYBACK, null -> {
-                val occurrenceKey = intent?.getStringExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY)
-                val eventTitle = intent?.getStringExtra(AlarmExtras.EXTRA_EVENT_TITLE) ?: "Calendar Alarm"
-                val eventStartMillis = intent?.getLongExtra(AlarmExtras.EXTRA_EVENT_START_MILLIS, 0L) ?: 0L
-                val ruleName = intent?.getStringExtra(AlarmExtras.EXTRA_RULE_NAME).orEmpty()
-                val ringtoneUriString = intent?.getStringExtra(AlarmExtras.EXTRA_RINGTONE_URI)
-                val requestCode = intent?.getIntExtra(AlarmExtras.EXTRA_REQUEST_CODE, 1) ?: 1
+            ACTION_START_PLAYBACK, null -> {
+                val occurrenceKey = intent?.getStringExtra(EXTRA_OCCURRENCE_KEY)
+                val eventTitle = intent?.getStringExtra(EXTRA_EVENT_TITLE) ?: "Calendar Alarm"
+                val eventStartMillis = intent?.getLongExtra(EXTRA_EVENT_START_MILLIS, 0L) ?: 0L
+                val ruleName = intent?.getStringExtra(EXTRA_RULE_NAME).orEmpty()
+                val ringtoneUriString = intent?.getStringExtra(EXTRA_RINGTONE_URI)
+                val requestCode = intent?.getIntExtra(EXTRA_REQUEST_CODE, 1) ?: 1
 
                 if (occurrenceKey == null) {
                     stopSelf()
@@ -103,15 +122,15 @@ class AlarmPlaybackService : Service() {
                     requestCode = requestCode,
                 )
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (SDK_INT >= Q) {
                     startForeground(
-                        AlarmNotifications.FOREGROUND_RINGING_NOTIFICATION_ID,
+                        FOREGROUND_RINGING_NOTIFICATION_ID,
                         notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                        FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
                     )
                 } else {
                     startForeground(
-                        AlarmNotifications.FOREGROUND_RINGING_NOTIFICATION_ID,
+                        FOREGROUND_RINGING_NOTIFICATION_ID,
                         notification,
                     )
                 }
@@ -138,7 +157,7 @@ class AlarmPlaybackService : Service() {
             autoSilenceJob = launch {
                 delay(settings.autoSilenceMinutes.coerceAtLeast(1) * 60_000L)
                 Log.i(TAG, "Auto-silencing alarm ${alarmState.occurrenceKey} after ${settings.autoSilenceMinutes} min")
-                scheduledAlarmDao.updateStatus(alarmState.occurrenceKey, AlarmStatus.DISMISSED)
+                scheduledAlarmDao.updateStatus(alarmState.occurrenceKey, DISMISSED)
                 notifications.showMissedAlarmNotification(
                     eventTitle = alarmState.eventTitle,
                     eventStartMillis = alarmState.eventStartMillis,
@@ -151,14 +170,14 @@ class AlarmPlaybackService : Service() {
 
     private fun startMediaPlayer(ringtoneUriString: String?, gradualVolume: Boolean) {
         val primaryUri = ringtoneUriString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
-        val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        val fallbackUri = RingtoneManager.getDefaultUri(TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(TYPE_NOTIFICATION)
+            ?: RingtoneManager.getDefaultUri(TYPE_RINGTONE)
 
         val candidates = listOfNotNull(primaryUri, fallbackUri).distinct()
         val alarmAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setContentType(CONTENT_TYPE_SONIFICATION)
             .build()
 
         for (uri in candidates) {
@@ -207,12 +226,12 @@ class AlarmPlaybackService : Service() {
     }
 
     private fun requestAlarmAudioFocus() {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setContentType(CONTENT_TYPE_SONIFICATION)
             .build()
-        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        val focusRequest = AudioFocusRequest.Builder(AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(attrs)
             .setWillPauseWhenDucked(false)
             .build()
@@ -221,7 +240,7 @@ class AlarmPlaybackService : Service() {
     }
 
     private fun abandonAlarmAudioFocus() {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
         audioFocusRequest = null
     }
@@ -231,7 +250,7 @@ class AlarmPlaybackService : Service() {
         if (!vibrator.hasVibrator()) return
         val pattern = longArrayOf(0L, 500L, 500L)
         val effect = VibrationEffect.createWaveform(pattern, 0)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (SDK_INT >= TIRAMISU) {
             val attrs = VibrationAttributes.Builder()
                 .setUsage(VibrationAttributes.USAGE_ALARM)
                 .build()
@@ -240,7 +259,7 @@ class AlarmPlaybackService : Service() {
             @Suppress("DEPRECATION")
             val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .setContentType(CONTENT_TYPE_SONIFICATION)
                 .build()
             @Suppress("DEPRECATION")
             vibrator.vibrate(effect, attrs)
@@ -252,20 +271,20 @@ class AlarmPlaybackService : Service() {
     }
 
     private fun getVibrator(): Vibrator? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+        return if (SDK_INT >= S) {
+            val manager = getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             manager?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            getSystemService(VIBRATOR_SERVICE) as? Vibrator
         }
     }
 
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
+            PARTIAL_WAKE_LOCK,
             "CalendarAlarm:AlarmPlaybackWakeLock",
         ).apply {
             setReferenceCounted(false)
@@ -325,7 +344,7 @@ class AlarmPlaybackService : Service() {
 
         fun stop(context: Context) {
             val intent = Intent(context, AlarmPlaybackService::class.java).apply {
-                action = AlarmExtras.ACTION_STOP_PLAYBACK
+                action = ACTION_STOP_PLAYBACK
             }
             context.startService(intent)
         }

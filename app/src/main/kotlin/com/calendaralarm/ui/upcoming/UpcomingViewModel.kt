@@ -6,7 +6,8 @@ import com.calendaralarm.alarm.AlarmNotifications
 import com.calendaralarm.alarm.AlarmScheduler
 import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.AlarmRuleDao
-import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
+import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.domain.CalendarSyncEngine
@@ -100,7 +101,7 @@ class UpcomingViewModel(
             if (enabled) {
                 scheduledAlarmDao.updateStatus(
                     occurrenceKey = alarm.occurrenceKey,
-                    status = AlarmStatus.SCHEDULED,
+                    status = SCHEDULED,
                     snoozeUntilMillis = null,
                 )
                 syncEngine.sync()
@@ -108,7 +109,7 @@ class UpcomingViewModel(
                 alarmScheduler.cancelAllFor(alarm)
                 scheduledAlarmDao.updateStatus(
                     occurrenceKey = alarm.occurrenceKey,
-                    status = AlarmStatus.CANCELLED_BY_USER,
+                    status = CANCELLED_BY_USER,
                     snoozeUntilMillis = null,
                 )
             }

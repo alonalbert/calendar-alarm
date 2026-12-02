@@ -2,7 +2,7 @@ package com.calendaralarm.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.OnConflictStrategy.Companion.REPLACE
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
@@ -23,10 +23,10 @@ interface ScheduledAlarmDao {
     @Query("SELECT * FROM scheduled_alarms WHERE occurrenceKey = :occurrenceKey")
     suspend fun getByKey(occurrenceKey: String): ScheduledAlarmEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = REPLACE)
     suspend fun upsert(alarm: ScheduledAlarmEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = REPLACE)
     suspend fun upsertAll(alarms: List<ScheduledAlarmEntity>)
 
     @Query("UPDATE scheduled_alarms SET status = :status, snoozeUntilMillis = :snoozeUntilMillis WHERE occurrenceKey = :occurrenceKey")

@@ -1,8 +1,9 @@
 package com.calendaralarm.ui.theme
 
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.Black
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -14,7 +15,7 @@ object AppIcons {
 
     val Alarm: ImageVector by lazy {
         icon("Alarm") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(22f, 5.72f)
                 lineToRelative(-4.6f, -3.86f)
                 lineToRelative(-1.29f, 1.53f)
@@ -53,7 +54,7 @@ object AppIcons {
 
     val AlarmOff: ImageVector by lazy {
         icon("AlarmOff") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(12f, 6f)
                 curveToRelative(3.87f, 0f, 7f, 3.13f, 7f, 7f)
                 curveToRelative(0f, 0.84f, -0.16f, 1.65f, -0.43f, 2.4f)
@@ -97,7 +98,7 @@ object AppIcons {
 
     val Snooze: ImageVector by lazy {
         icon("Snooze") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(7.88f, 3.39f)
                 lineTo(6.6f, 1.86f)
                 lineTo(2f, 5.71f)
@@ -140,7 +141,7 @@ object AppIcons {
 
     val Repeat: ImageVector by lazy {
         icon("Repeat") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(7f, 7f)
                 horizontalLineToRelative(10f)
                 verticalLineToRelative(3f)
@@ -169,7 +170,7 @@ object AppIcons {
 
     val MusicNote: ImageVector by lazy {
         icon("MusicNote") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(12f, 3f)
                 verticalLineToRelative(10.55f)
                 curveToRelative(-0.59f, -0.34f, -1.27f, -0.55f, -2f, -0.55f)
@@ -187,7 +188,7 @@ object AppIcons {
 
     val Schedule: ImageVector by lazy {
         icon("Schedule") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(11.99f, 2f)
                 curveTo(6.47f, 2f, 2f, 6.48f, 2f, 12f)
                 reflectiveCurveToRelative(4.47f, 10f, 9.99f, 10f)
@@ -214,7 +215,7 @@ object AppIcons {
 
     val Rule: ImageVector by lazy {
         icon("Rule") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = SolidColor(Black)) {
                 moveTo(16.54f, 11f)
                 lineTo(13f, 7.46f)
                 lineToRelative(1.41f, -1.41f)
@@ -253,8 +254,8 @@ object AppIcons {
         }
     }
 
-    private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
-        ImageVector.Builder(
+    private fun icon(name: String, block: Builder.() -> Unit): ImageVector =
+        Builder(
             name = name,
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,

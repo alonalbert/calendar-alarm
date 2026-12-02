@@ -3,7 +3,7 @@ package com.calendaralarm.data.db
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.OnConflictStrategy.Companion.REPLACE
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +25,7 @@ interface AlarmRuleDao {
     @Query("SELECT COALESCE(MAX(priority), -1) + 1 FROM alarm_rules")
     suspend fun getNextPriority(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = REPLACE)
     suspend fun upsert(rule: AlarmRuleEntity): Long
 
     @Update
