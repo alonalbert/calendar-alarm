@@ -108,4 +108,65 @@ class RuleMatcherTest {
         assertEquals("content://alarm/default", resolved.ringtoneUri)
         assertEquals(15, resolved.preAlarmNotificationMinutes)
     }
+
+    @Test
+    fun autocompletePrioritizesPrefixMatchesAndRespectsCaseSensitivity() {
+        val titles = listOf(
+            "Daily Standup",
+            "Standup - Engineering",
+            "standup notes",
+            "Team Lunch",
+        )
+
+        assertEquals(
+            listOf("Standup - Engineering", "standup notes", "Daily Standup"),
+            matcher.autocompleteTitles(titles, "stand", CONTAINS, caseSensitive = false),
+        )
+        assertEquals(
+            listOf("Standup - Engineering", "Daily Standup"),
+            matcher.autocompleteTitles(titles, "Stand", CONTAINS, caseSensitive = true),
+        )
+        assertEquals(
+            emptyList<String>(),
+            matcher.autocompleteTitles(titles, "   ", CONTAINS, caseSensitive = false),
+        )
+    }
+
+    @Test
+    fun autocompleteSupportsExactStartsWithAndRegexModes() {
+        val titles = listOf(
+            "Daily Standup",
+            "Standup Sync",
+            "Flight UA123",
+            "My Flight",
+        )
+
+        // EXACT suggests partial substring matches so users can pick a full title
+        assertEquals(
+            listOf("Standup Sync", "Daily Standup"),
+            matcher.autocompleteTitles(titles, "Stand", EXACT, caseSensitive = false),
+        )
+        // STARTS_WITH only suggests prefix matches
+        assertEquals(
+            listOf("Standup Sync"),
+            matcher.autocompleteTitles(titles, "Stand", STARTS_WITH, caseSensitive = false),
+        )
+        // REGEX matches valid regex and safely returns empty for incomplete/invalid regex
+        assertEquals(
+            listOf("Flight UA123"),
+            matcher.autocompleteTitles(titles, "^Flight\\s+UA\\d+", REGEX, caseSensitive = false),
+        )
+        assertEquals(
+            emptyList<String>(),
+            matcher.autocompleteTitles(titles, "[unclosed(", REGEX, caseSensitive = false),
+        )
+    }
+
+    @Test
+    fun autocompleteRespectsMaxResultsLimit() {
+        val titles = (1..20).map { "Meeting $it" }
+        val results = matcher.autocompleteTitles(titles, "Meeting", CONTAINS, caseSensitive = false, maxResults = 5)
+        assertEquals(5, results.size)
+        assertEquals(listOf("Meeting 1", "Meeting 2", "Meeting 3", "Meeting 4", "Meeting 5"), results)
+    }
 }

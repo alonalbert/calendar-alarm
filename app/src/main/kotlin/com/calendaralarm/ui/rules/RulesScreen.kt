@@ -148,10 +148,15 @@ fun RulesScreen(
     }
 
     if (showEditor) {
+        val previewEventTitles = remember(state.previewEvents) {
+            state.previewEvents.map { it.title }
+        }
         RuleEditorSheet(
             initialRule = editingRule,
             globalSettings = state.globalSettings,
+            previewEventTitles = previewEventTitles,
             validatePattern = viewModel::validatePattern,
+            autocompleteTitles = viewModel::autocompleteTitles,
             matchingPreviewTitles = viewModel::matchingPreviewTitles,
             onDismiss = { showEditor = false },
             onSave = { rule ->

@@ -73,6 +73,37 @@ class RuleMatcher {
         return null
     }
 
+    /**
+     * Returns up to [maxResults] matching event titles for autocomplete suggestions while typing.
+     * Prefix matches are prioritized ahead of substring matches, preserving input order within each group.
+     */
+    fun autocompleteTitles(
+        titles: List<String>,
+        query: String,
+        matchType: MatchType,
+        caseSensitive: Boolean,
+        maxResults: Int = DEFAULT_MAX_AUTOCOMPLETE_RESULTS,
+    ): List<String> {
+        if (query.isBlank() || maxResults <= 0) return emptyList()
+        val matched = when (matchType) {
+            REGEX -> {
+                val tempRule = AlarmRuleEntity(
+                    pattern = query,
+                    matchType = REGEX,
+                    caseSensitive = caseSensitive,
+                    enabled = true,
+                )
+                titles.filter { matches(it, tempRule) }
+            }
+            STARTS_WITH -> titles.filter { it.startsWith(query, ignoreCase = !caseSensitive) }
+            CONTAINS, EXACT -> titles.filter { it.contains(query, ignoreCase = !caseSensitive) }
+        }
+        val (prefixMatches, otherMatches) = matched.partition {
+            it.startsWith(query, ignoreCase = !caseSensitive)
+        }
+        return (prefixMatches + otherMatches).take(maxResults)
+    }
+
     private fun matchesRegex(title: String, pattern: String, caseSensitive: Boolean): Boolean {
         return try {
             val options = if (caseSensitive) emptySet() else setOf(IGNORE_CASE)
@@ -81,5 +112,9 @@ class RuleMatcher {
             // Malformed regex never crashes sync
             false
         }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_AUTOCOMPLETE_RESULTS = 8
     }
 }
