@@ -2,6 +2,9 @@ package com.calendaralarm.ui.rules
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.Center
+import androidx.compose.foundation.layout.Arrangement.End
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.Icons.Rounded
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -38,15 +41,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.CenterHorizontally
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.settings.GlobalSettings
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.MusicNote
+import com.calendaralarm.ui.theme.AppIcons.Schedule
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +81,7 @@ fun RulesScreen(
                     viewModel.loadPreviewEvents()
                 },
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add event rule")
+                Icon(Rounded.Add, contentDescription = "Add event rule")
             }
         },
     ) { innerPadding ->
@@ -85,8 +91,8 @@ fun RulesScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Center,
+                horizontalAlignment = CenterHorizontally,
             ) {
                 Text(
                     text = "No rules configured",
@@ -197,19 +203,19 @@ private fun RuleCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = rule.displayTitle,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = Ellipsis,
                         )
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -229,7 +235,7 @@ private fun RuleCard(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = Ellipsis,
                         )
                     }
                 }
@@ -237,27 +243,27 @@ private fun RuleCard(
             }
 
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                RuleMetaTag(icon = AppIcons.Schedule, text = leadText)
-                RuleMetaTag(icon = Icons.Rounded.Notifications, text = preText)
+                RuleMetaTag(icon = Schedule, text = leadText)
+                RuleMetaTag(icon = Rounded.Notifications, text = preText)
             }
-            RuleMetaTag(icon = AppIcons.MusicNote, text = ringtoneText)
+            RuleMetaTag(icon = MusicNote, text = ringtoneText)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = End,
+                verticalAlignment = CenterVertically,
             ) {
                 IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Increase priority")
+                    Icon(Rounded.KeyboardArrowUp, contentDescription = "Increase priority")
                 }
                 IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Decrease priority")
+                    Icon(Rounded.KeyboardArrowDown, contentDescription = "Decrease priority")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Delete rule")
+                    Icon(Rounded.Delete, contentDescription = "Delete rule")
                 }
             }
         }
@@ -266,11 +272,11 @@ private fun RuleCard(
 
 @Composable
 private fun RuleMetaTag(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     text: String,
 ) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(
@@ -284,7 +290,7 @@ private fun RuleMetaTag(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            overflow = Ellipsis,
         )
     }
 }

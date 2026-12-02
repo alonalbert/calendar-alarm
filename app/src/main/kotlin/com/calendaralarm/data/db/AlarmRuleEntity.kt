@@ -2,6 +2,7 @@ package com.calendaralarm.data.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.calendaralarm.data.db.MatchType.CONTAINS
 
 enum class MatchType(val displayLabel: String) {
     CONTAINS("Contains"),
@@ -16,7 +17,7 @@ data class AlarmRuleEntity(
     val id: Long = 0L,
     val name: String = "",
     val pattern: String,
-    val matchType: MatchType = MatchType.CONTAINS,
+    val matchType: MatchType = CONTAINS,
     val caseSensitive: Boolean = false,
     val enabled: Boolean = true,
     val priority: Int = 0,

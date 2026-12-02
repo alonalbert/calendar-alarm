@@ -1,6 +1,7 @@
 package com.calendaralarm.ui.theme
 
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.S
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -49,7 +50,7 @@ fun CalendarAlarmTheme(
 ) {
     val useDark = forceDark || darkTheme
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        dynamicColor && SDK_INT >= S -> {
             val context = LocalContext.current
             if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }

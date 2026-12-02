@@ -4,7 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.alarm.AlarmExtras.ACTION_CANCEL_PRE_ALARM
+import com.calendaralarm.alarm.AlarmExtras.ACTION_DISMISS_ALARM
+import com.calendaralarm.alarm.AlarmExtras.ACTION_SNOOZE_ALARM
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
+import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
+import com.calendaralarm.data.db.AlarmStatus.DISMISSED
+import com.calendaralarm.data.db.AlarmStatus.SNOOZED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.settings.SettingsRepository
 import com.calendaralarm.domain.AlarmTimeCalculator
@@ -29,40 +36,40 @@ class AlarmActionReceiver : BroadcastReceiver(), KoinComponent {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        val occurrenceKey = intent.getStringExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY) ?: return
+        val occurrenceKey = intent.getStringExtra(EXTRA_OCCURRENCE_KEY) ?: return
         val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val alarm = scheduledAlarmDao.getByKey(occurrenceKey)
                 when (action) {
-                    AlarmExtras.ACTION_CANCEL_PRE_ALARM -> {
+                    ACTION_CANCEL_PRE_ALARM -> {
                         if (alarm != null) {
                             alarmScheduler.cancelAllFor(alarm)
                             scheduledAlarmDao.updateStatus(
                                 occurrenceKey = occurrenceKey,
-                                status = AlarmStatus.CANCELLED_BY_USER,
+                                status = CANCELLED_BY_USER,
                                 snoozeUntilMillis = null,
                             )
                         } else {
-                            val reqCode = intent.getIntExtra(AlarmExtras.EXTRA_REQUEST_CODE, -1)
+                            val reqCode = intent.getIntExtra(EXTRA_REQUEST_CODE, -1)
                             if (reqCode > 0) notifications.cancelPreAlarmNotification(reqCode)
                         }
                     }
 
-                    AlarmExtras.ACTION_DISMISS_ALARM -> {
+                    ACTION_DISMISS_ALARM -> {
                         if (alarm != null) {
                             alarmScheduler.cancelAllFor(alarm)
                             scheduledAlarmDao.updateStatus(
                                 occurrenceKey = occurrenceKey,
-                                status = AlarmStatus.DISMISSED,
+                                status = DISMISSED,
                                 snoozeUntilMillis = null,
                             )
                         }
                         AlarmPlaybackService.stop(context)
                     }
 
-                    AlarmExtras.ACTION_SNOOZE_ALARM -> {
+                    ACTION_SNOOZE_ALARM -> {
                         val settings = settingsRepository.getSettings()
                         val snoozeUntil = timeCalculator.computeSnoozeTrigger(
                             nowMillis = clock.nowMillis(),
@@ -72,7 +79,7 @@ class AlarmActionReceiver : BroadcastReceiver(), KoinComponent {
                             alarmScheduler.scheduleSnoozeAlarm(alarm, snoozeUntil)
                             scheduledAlarmDao.updateStatus(
                                 occurrenceKey = occurrenceKey,
-                                status = AlarmStatus.SNOOZED,
+                                status = SNOOZED,
                                 snoozeUntilMillis = snoozeUntil,
                             )
                         }

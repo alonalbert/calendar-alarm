@@ -2,13 +2,16 @@ package com.calendaralarm.worker
 
 import android.content.Context
 import android.provider.CalendarContract
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
+import android.provider.CalendarContract.Events
+import android.provider.CalendarContract.Instances
+import androidx.work.Constraints.Builder
+import androidx.work.ExistingPeriodicWorkPolicy.KEEP
+import androidx.work.ExistingWorkPolicy.REPLACE
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeUnit.MINUTES
+import java.util.concurrent.TimeUnit.SECONDS
 
 interface CalendarSyncScheduler {
     fun enqueueImmediateSync()
@@ -30,18 +33,18 @@ class WorkManagerCalendarSyncScheduler(
 
         workManager.enqueueUniqueWork(
             UNIQUE_IMMEDIATE_SYNC,
-            ExistingWorkPolicy.REPLACE,
+            REPLACE,
             request,
         )
     }
 
     override fun scheduleContentUriObserver() {
-        val constraints = Constraints.Builder()
+        val constraints = Builder()
             .addContentUriTrigger(CalendarContract.CONTENT_URI, true)
-            .addContentUriTrigger(CalendarContract.Events.CONTENT_URI, true)
-            .addContentUriTrigger(CalendarContract.Instances.CONTENT_URI, true)
-            .setTriggerContentUpdateDelay(2, TimeUnit.SECONDS)
-            .setTriggerContentMaxDelay(10, TimeUnit.SECONDS)
+            .addContentUriTrigger(Events.CONTENT_URI, true)
+            .addContentUriTrigger(Instances.CONTENT_URI, true)
+            .setTriggerContentUpdateDelay(2, SECONDS)
+            .setTriggerContentMaxDelay(10, SECONDS)
             .build()
 
         val request = OneTimeWorkRequestBuilder<CalendarSyncWorker>()
@@ -51,7 +54,7 @@ class WorkManagerCalendarSyncScheduler(
 
         workManager.enqueueUniqueWork(
             UNIQUE_CONTENT_OBSERVER,
-            ExistingWorkPolicy.REPLACE,
+            REPLACE,
             request,
         )
     }
@@ -61,14 +64,14 @@ class WorkManagerCalendarSyncScheduler(
 
         val periodicRequest = PeriodicWorkRequestBuilder<CalendarSyncWorker>(
             30,
-            TimeUnit.MINUTES,
+            MINUTES,
         )
             .addTag(TAG_PERIODIC_SYNC)
             .build()
 
         workManager.enqueueUniquePeriodicWork(
             UNIQUE_PERIODIC_SYNC,
-            ExistingPeriodicWorkPolicy.KEEP,
+            KEEP,
             periodicRequest,
         )
     }

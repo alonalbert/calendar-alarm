@@ -1,17 +1,21 @@
 package com.calendaralarm.ui.ringing
 
 import android.app.KeyguardManager
-import android.content.Context
 import android.content.Intent
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.O_MR1
 import android.os.Bundle
 import android.text.format.DateFormat
-import android.view.WindowManager
+import android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+import android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.Icons.Rounded
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -40,17 +44,23 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign.Companion.Center
+import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import com.calendaralarm.alarm.AlarmActionReceiver
-import com.calendaralarm.alarm.AlarmExtras
+import com.calendaralarm.alarm.AlarmExtras.ACTION_DISMISS_ALARM
+import com.calendaralarm.alarm.AlarmExtras.ACTION_SNOOZE_ALARM
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
 import com.calendaralarm.alarm.AlarmPlaybackService
 import com.calendaralarm.data.settings.SettingsRepository
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.AlarmOff
+import com.calendaralarm.ui.theme.AppIcons.Snooze
 import com.calendaralarm.ui.theme.CalendarAlarmTheme
 import kotlinx.coroutines.delay
 import org.koin.android.ext.android.inject
@@ -72,10 +82,10 @@ class AlarmRingingActivity : ComponentActivity() {
         configureLockScreenWindow()
         enableEdgeToEdge()
 
-        val initialOccurrenceKey = intent.getStringExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY).orEmpty()
-        val initialTitle = intent.getStringExtra(AlarmExtras.EXTRA_EVENT_TITLE) ?: "Calendar Alarm"
-        val initialEventStart = intent.getLongExtra(AlarmExtras.EXTRA_EVENT_START_MILLIS, 0L)
-        val initialRuleName = intent.getStringExtra(AlarmExtras.EXTRA_RULE_NAME).orEmpty()
+        val initialOccurrenceKey = intent.getStringExtra(EXTRA_OCCURRENCE_KEY).orEmpty()
+        val initialTitle = intent.getStringExtra(EXTRA_EVENT_TITLE) ?: "Calendar Alarm"
+        val initialEventStart = intent.getLongExtra(EXTRA_EVENT_START_MILLIS, 0L)
+        val initialRuleName = intent.getStringExtra(EXTRA_RULE_NAME).orEmpty()
 
         setContent {
             CalendarAlarmTheme(forceDark = true) {
@@ -104,11 +114,11 @@ class AlarmRingingActivity : ComponentActivity() {
                     ruleName = ruleName,
                     snoozeMinutes = snoozeMinutes,
                     onSnooze = {
-                        sendAlarmAction(AlarmExtras.ACTION_SNOOZE_ALARM, occurrenceKey)
+                        sendAlarmAction(ACTION_SNOOZE_ALARM, occurrenceKey)
                         finishAndRemoveTask()
                     },
                     onDismiss = {
-                        sendAlarmAction(AlarmExtras.ACTION_DISMISS_ALARM, occurrenceKey)
+                        sendAlarmAction(ACTION_DISMISS_ALARM, occurrenceKey)
                         finishAndRemoveTask()
                     },
                 )
@@ -117,26 +127,26 @@ class AlarmRingingActivity : ComponentActivity() {
     }
 
     private fun configureLockScreenWindow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        if (SDK_INT >= O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
             keyguardManager.requestDismissKeyguard(this, null)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                    WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD,
+                FLAG_SHOW_WHEN_LOCKED or
+                    FLAG_TURN_SCREEN_ON or
+                    FLAG_DISMISS_KEYGUARD,
             )
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.addFlags(FLAG_KEEP_SCREEN_ON)
     }
 
     private fun sendAlarmAction(action: String, occurrenceKey: String) {
         val broadcast = Intent(this, AlarmActionReceiver::class.java).apply {
             this.action = action
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, occurrenceKey)
+            putExtra(EXTRA_OCCURRENCE_KEY, occurrenceKey)
         }
         sendBroadcast(broadcast)
     }
@@ -188,12 +198,12 @@ private fun AlarmRingingScreen(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = CenterHorizontally,
+                verticalArrangement = SpaceBetween,
             ) {
                 // Top: Current date + huge Google Clock digital time
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = CenterHorizontally,
                     modifier = Modifier.padding(top = 24.dp),
                 ) {
                     Text(
@@ -212,7 +222,7 @@ private fun AlarmRingingScreen(
 
                 // Middle: Calendar Event Card
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp),
@@ -224,7 +234,7 @@ private fun AlarmRingingScreen(
                             label = { Text(ruleName) },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Rounded.DateRange,
+                                    imageVector = Rounded.DateRange,
                                     contentDescription = null,
                                 )
                             },
@@ -236,9 +246,9 @@ private fun AlarmRingingScreen(
                         text = eventTitle,
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
+                        textAlign = Center,
                         maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = Ellipsis,
                     )
 
                     if (eventStartText.isNotBlank()) {
@@ -254,7 +264,7 @@ private fun AlarmRingingScreen(
                 // Bottom: Google Clock slide pill + accessible quick action buttons
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     SlideAlarmControl(
@@ -273,7 +283,7 @@ private fun AlarmRingingScreen(
                                 .height(52.dp),
                             shape = RoundedCornerShape(26.dp),
                         ) {
-                            Icon(AppIcons.Snooze, contentDescription = null)
+                            Icon(Snooze, contentDescription = null)
                             Spacer(modifier = Modifier.padding(4.dp))
                             Text("Snooze ${snoozeMinutes}m")
                         }
@@ -289,7 +299,7 @@ private fun AlarmRingingScreen(
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
-                            Icon(AppIcons.AlarmOff, contentDescription = null)
+                            Icon(AlarmOff, contentDescription = null)
                             Spacer(modifier = Modifier.padding(4.dp))
                             Text("Dismiss")
                         }

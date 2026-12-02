@@ -1,7 +1,7 @@
 package com.calendaralarm.ui.ringing
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.RepeatMode.Reverse
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -30,12 +31,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.Center
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType.Companion.LongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,7 +45,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.Alarm
+import com.calendaralarm.ui.theme.AppIcons.AlarmOff
+import com.calendaralarm.ui.theme.AppIcons.Snooze
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -69,7 +73,7 @@ fun SlideAlarmControl(
         targetValue = 1.18f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
+            repeatMode = Reverse,
         ),
         label = "pulseScale",
     )
@@ -78,7 +82,7 @@ fun SlideAlarmControl(
         targetValue = 0.05f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
+            repeatMode = Reverse,
         ),
         label = "pulseAlpha",
     )
@@ -90,7 +94,7 @@ fun SlideAlarmControl(
             .clip(RoundedCornerShape(44.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = "Slide left to snooze, slide right to dismiss" },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Center,
     ) {
         val maxOffsetPx = with(density) {
             ((maxWidth - thumbSizeDp - trackPaddingDp * 2) / 2f).toPx().coerceAtLeast(1f)
@@ -115,16 +119,16 @@ fun SlideAlarmControl(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = SpaceBetween,
+            verticalAlignment = CenterVertically,
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.alpha((1f - dragFraction.coerceAtLeast(0f)).coerceIn(0.25f, 1f)),
             ) {
                 Icon(
-                    imageVector = AppIcons.Snooze,
+                    imageVector = Snooze,
                     contentDescription = "Snooze",
                     tint = MaterialTheme.colorScheme.secondary,
                 )
@@ -136,7 +140,7 @@ fun SlideAlarmControl(
             }
 
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.alpha((1f + dragFraction.coerceAtMost(0f)).coerceIn(0.25f, 1f)),
             ) {
@@ -146,7 +150,7 @@ fun SlideAlarmControl(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Icon(
-                    imageVector = AppIcons.AlarmOff,
+                    imageVector = AlarmOff,
                     contentDescription = "Stop alarm",
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -203,19 +207,19 @@ fun SlideAlarmControl(
                             rawOffsetPx = (rawOffsetPx + dragAmount).coerceIn(-maxOffsetPx, maxOffsetPx)
                             val nowCrossed = abs(rawOffsetPx) >= triggerThresholdPx
                             if (nowCrossed && !crossedThreshold) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.performHapticFeedback(LongPress)
                             }
                             crossedThreshold = nowCrossed
                         },
                     )
                 },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Center,
         ) {
             Icon(
                 imageVector = when {
-                    currentOffset <= -triggerThresholdPx -> AppIcons.Snooze
-                    currentOffset >= triggerThresholdPx -> AppIcons.AlarmOff
-                    else -> AppIcons.Alarm
+                    currentOffset <= -triggerThresholdPx -> Snooze
+                    currentOffset >= triggerThresholdPx -> AlarmOff
+                    else -> Alarm
                 },
                 contentDescription = "Alarm handle",
                 tint = MaterialTheme.colorScheme.onPrimary,

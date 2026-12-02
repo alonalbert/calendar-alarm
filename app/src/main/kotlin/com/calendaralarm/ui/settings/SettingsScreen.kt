@@ -1,22 +1,38 @@
 package com.calendaralarm.ui.settings
 
-import android.Manifest
-import android.app.Activity
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.app.Activity.RESULT_OK
 import android.app.AlarmManager
 import android.app.NotificationManager
-import android.content.Context
+import android.content.Context.ALARM_SERVICE
+import android.content.Context.NOTIFICATION_SERVICE
+import android.content.Context.POWER_SERVICE
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.media.RingtoneManager
+import android.media.RingtoneManager.ACTION_RINGTONE_PICKER
+import android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI
+import android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI
+import android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT
+import android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT
+import android.media.RingtoneManager.EXTRA_RINGTONE_TITLE
+import android.media.RingtoneManager.EXTRA_RINGTONE_TYPE
+import android.media.RingtoneManager.TYPE_ALARM
 import android.net.Uri
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.S
+import android.os.Build.VERSION_CODES.TIRAMISU
+import android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 import android.os.PowerManager
-import android.provider.Settings
+import android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT
+import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+import android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,7 +47,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.Icons.Rounded
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -57,20 +73,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardType.Companion.Number
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.Lifecycle.Event.ON_RESUME
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.calendaralarm.ui.theme.AppIcons
+import com.calendaralarm.ui.theme.AppIcons.MusicNote
 
 private data class NumberDialogSpec(
     val title: String,
@@ -99,7 +115,7 @@ fun SettingsScreen(
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
+            if (event == ON_RESUME) {
                 resumeTick++
                 viewModel.refreshCalendars()
             }
@@ -113,14 +129,14 @@ fun SettingsScreen(
     }
 
     val ringtonePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
+        contract = StartActivityForResult(),
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        if (result.resultCode == RESULT_OK) {
+            val pickedUri: Uri? = if (SDK_INT >= TIRAMISU) {
+                result.data?.getParcelableExtra(EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
             } else {
                 @Suppress("DEPRECATION")
-                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                result.data?.getParcelableExtra(EXTRA_RINGTONE_PICKED_URI)
             }
             if (pickedUri != null) {
                 val title = RingtoneManager.getRingtone(context, pickedUri)?.getTitle(context)
@@ -133,33 +149,33 @@ fun SettingsScreen(
     }
 
     val hasNotificationPerm = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
-        val hasRuntimePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val hasRuntimePermission = if (SDK_INT >= TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
+                POST_NOTIFICATIONS,
+            ) == PERMISSION_GRANTED
         } else {
             true
         }
         hasRuntimePermission && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
     val canExactAlarm = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+        if (SDK_INT >= S) {
+            (context.getSystemService(ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
         } else {
             true
         }
     }
     val canFullScreen = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        if (SDK_INT >= UPSIDE_DOWN_CAKE) {
+            (context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
                 .canUseFullScreenIntent()
         } else {
             true
         }
     }
     val ignoringBatteryOpt = remember(resumeTick, permissionRefreshTick, state.hasCalendarPermission) {
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
+        (context.getSystemService(POWER_SERVICE) as PowerManager)
             .isIgnoringBatteryOptimizations(context.packageName)
     }
 
@@ -216,20 +232,20 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Default Alarm Ringtone")
+                                val pickerIntent = Intent(ACTION_RINGTONE_PICKER).apply {
+                                    putExtra(EXTRA_RINGTONE_TYPE, TYPE_ALARM)
+                                    putExtra(EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                    putExtra(EXTRA_RINGTONE_SHOW_SILENT, false)
+                                    putExtra(EXTRA_RINGTONE_TITLE, "Default Alarm Ringtone")
                                     val current = settings.defaultRingtoneUri?.let { Uri.parse(it) }
-                                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current)
+                                        ?: RingtoneManager.getDefaultUri(TYPE_ALARM)
+                                    putExtra(EXTRA_RINGTONE_EXISTING_URI, current)
                                 }
                                 ringtonePickerLauncher.launch(pickerIntent)
                             }
                             .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = SpaceBetween,
+                        verticalAlignment = CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Default alarm ringtone", style = MaterialTheme.typography.bodyLarge)
@@ -240,7 +256,7 @@ fun SettingsScreen(
                             )
                         }
                         Icon(
-                            imageVector = AppIcons.MusicNote,
+                            imageVector = MusicNote,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -330,8 +346,8 @@ fun SettingsScreen(
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = SpaceBetween,
+                            verticalAlignment = CenterVertically,
                         ) {
                             Text(
                                 text = if (settings.selectedCalendarIds == null) {
@@ -363,7 +379,7 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .clickable { viewModel.toggleCalendar(cal.id, !isSelected) }
                                     .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalAlignment = CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Box(
@@ -416,22 +432,22 @@ fun SettingsScreen(
                         granted = canExactAlarm,
                         actionLabel = "Settings",
                         onAction = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                            if (SDK_INT >= S) {
+                                val intent = Intent(ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                                     data = Uri.parse("package:${context.packageName}")
                                 }
                                 context.startActivity(intent)
                             }
                         },
                     )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    if (SDK_INT >= UPSIDE_DOWN_CAKE) {
                         HorizontalDivider()
                         PermissionStatusRow(
                             title = "Full-screen alarm screen",
                             granted = canFullScreen,
                             actionLabel = "Settings",
                             onAction = {
-                                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                val intent = Intent(ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
                                     data = Uri.parse("package:${context.packageName}")
                                 }
                                 context.startActivity(intent)
@@ -444,7 +460,7 @@ fun SettingsScreen(
                         granted = ignoringBatteryOpt,
                         actionLabel = "Allow",
                         onAction = {
-                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            val intent = Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                                 data = Uri.parse("package:${context.packageName}")
                             }
                             context.startActivity(intent)
@@ -467,7 +483,7 @@ fun SettingsScreen(
                     value = text,
                     onValueChange = { input -> text = input.filter { it.isDigit() } },
                     label = { Text(spec.label) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = Number),
                     singleLine = true,
                 )
             },
@@ -553,8 +569,8 @@ private fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = SpaceBetween,
+        verticalAlignment = CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge)
@@ -579,16 +595,16 @@ private fun PermissionStatusRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = SpaceBetween,
+        verticalAlignment = CenterVertically,
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f),
         ) {
             Icon(
-                imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                imageVector = if (granted) Rounded.CheckCircle else Rounded.Warning,
                 contentDescription = null,
                 tint = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(20.dp),

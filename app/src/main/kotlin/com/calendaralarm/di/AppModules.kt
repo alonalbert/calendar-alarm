@@ -8,6 +8,7 @@ import com.calendaralarm.data.calendar.AndroidCalendarRepository
 import com.calendaralarm.data.calendar.CalendarContentObserver
 import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.CalendarAlarmDatabase
+import com.calendaralarm.data.db.CalendarAlarmDatabase.Companion.DATABASE_NAME
 import com.calendaralarm.data.settings.DataStoreSettingsRepository
 import com.calendaralarm.data.settings.SettingsRepository
 import com.calendaralarm.domain.AlarmTimeCalculator
@@ -33,7 +34,7 @@ val dataModule = module {
         Room.databaseBuilder(
             androidContext(),
             CalendarAlarmDatabase::class.java,
-            CalendarAlarmDatabase.DATABASE_NAME,
+            DATABASE_NAME,
         ).build()
     }
     single { get<CalendarAlarmDatabase>().alarmRuleDao() }

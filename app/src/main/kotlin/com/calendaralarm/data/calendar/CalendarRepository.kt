@@ -1,10 +1,34 @@
 package com.calendaralarm.data.calendar
 
-import android.Manifest
+import android.Manifest.permission.READ_CALENDAR
 import android.content.ContentUris
 import android.content.Context
-import android.content.pm.PackageManager
-import android.provider.CalendarContract
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.provider.CalendarContract.Attendees
+import android.provider.CalendarContract.Attendees.ATTENDEE_EMAIL
+import android.provider.CalendarContract.Attendees.ATTENDEE_STATUS
+import android.provider.CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
+import android.provider.CalendarContract.Attendees.ATTENDEE_STATUS_NONE
+import android.provider.CalendarContract.Calendars
+import android.provider.CalendarContract.Calendars.ACCOUNT_NAME
+import android.provider.CalendarContract.Calendars.ACCOUNT_TYPE
+import android.provider.CalendarContract.Calendars.CALENDAR_COLOR
+import android.provider.CalendarContract.Calendars.CALENDAR_DISPLAY_NAME
+import android.provider.CalendarContract.Calendars.VISIBLE
+import android.provider.CalendarContract.Calendars._ID
+import android.provider.CalendarContract.Events.STATUS_CANCELED
+import android.provider.CalendarContract.Instances
+import android.provider.CalendarContract.Instances.ALL_DAY
+import android.provider.CalendarContract.Instances.BEGIN
+import android.provider.CalendarContract.Instances.CALENDAR_ID
+import android.provider.CalendarContract.Instances.END
+import android.provider.CalendarContract.Instances.EVENT_LOCATION
+import android.provider.CalendarContract.Instances.ORIGINAL_ID
+import android.provider.CalendarContract.Instances.RDATE
+import android.provider.CalendarContract.Instances.RRULE
+import android.provider.CalendarContract.Instances.SELF_ATTENDEE_STATUS
+import android.provider.CalendarContract.Instances.STATUS
+import android.provider.CalendarContract.Instances.TITLE
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -27,38 +51,38 @@ class AndroidCalendarRepository(
     override fun hasCalendarPermission(): Boolean =
         ContextCompat.checkSelfPermission(
             context,
-            Manifest.permission.READ_CALENDAR,
-        ) == PackageManager.PERMISSION_GRANTED
+            READ_CALENDAR,
+        ) == PERMISSION_GRANTED
 
     override suspend fun getCalendars(): List<CalendarInfo> = withContext(Dispatchers.IO) {
         if (!hasCalendarPermission()) return@withContext emptyList()
 
         val projection = arrayOf(
-            CalendarContract.Calendars._ID,
-            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            CalendarContract.Calendars.ACCOUNT_NAME,
-            CalendarContract.Calendars.ACCOUNT_TYPE,
-            CalendarContract.Calendars.OWNER_ACCOUNT,
-            CalendarContract.Calendars.CALENDAR_COLOR,
-            CalendarContract.Calendars.VISIBLE,
+            _ID,
+            CALENDAR_DISPLAY_NAME,
+            ACCOUNT_NAME,
+            ACCOUNT_TYPE,
+            Calendars.OWNER_ACCOUNT,
+            CALENDAR_COLOR,
+            VISIBLE,
         )
 
         val calendars = mutableListOf<CalendarInfo>()
         try {
             context.contentResolver.query(
-                CalendarContract.Calendars.CONTENT_URI,
+                Calendars.CONTENT_URI,
                 projection,
                 null,
                 null,
-                "${CalendarContract.Calendars.ACCOUNT_NAME} ASC, ${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC",
+                "$ACCOUNT_NAME ASC, $CALENDAR_DISPLAY_NAME ASC",
             )?.use { cursor ->
-                val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
-                val nameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
-                val accountNameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
-                val accountTypeIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_TYPE)
-                val ownerIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.OWNER_ACCOUNT)
-                val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_COLOR)
-                val visibleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.VISIBLE)
+                val idIdx = cursor.getColumnIndexOrThrow(_ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(CALENDAR_DISPLAY_NAME)
+                val accountNameIdx = cursor.getColumnIndexOrThrow(ACCOUNT_NAME)
+                val accountTypeIdx = cursor.getColumnIndexOrThrow(ACCOUNT_TYPE)
+                val ownerIdx = cursor.getColumnIndexOrThrow(Calendars.OWNER_ACCOUNT)
+                val colorIdx = cursor.getColumnIndexOrThrow(CALENDAR_COLOR)
+                val visibleIdx = cursor.getColumnIndexOrThrow(VISIBLE)
 
                 while (cursor.moveToNext()) {
                     calendars.add(
@@ -96,28 +120,28 @@ class AndroidCalendarRepository(
 
         if (effectiveCalendarIds.isEmpty()) return@withContext emptyList()
 
-        val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        val uriBuilder = Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(uriBuilder, startMillis)
         ContentUris.appendId(uriBuilder, endMillis)
 
         val projection = arrayOf(
-            CalendarContract.Instances.EVENT_ID,
-            CalendarContract.Instances.CALENDAR_ID,
-            CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.END,
-            CalendarContract.Instances.ALL_DAY,
-            CalendarContract.Instances.SELF_ATTENDEE_STATUS,
-            CalendarContract.Instances.STATUS,
-            CalendarContract.Instances.RRULE,
-            CalendarContract.Instances.RDATE,
-            CalendarContract.Instances.ORIGINAL_ID,
-            CalendarContract.Instances.OWNER_ACCOUNT,
-            CalendarContract.Instances.EVENT_LOCATION,
+            Instances.EVENT_ID,
+            CALENDAR_ID,
+            TITLE,
+            BEGIN,
+            END,
+            ALL_DAY,
+            SELF_ATTENDEE_STATUS,
+            STATUS,
+            RRULE,
+            RDATE,
+            ORIGINAL_ID,
+            Instances.OWNER_ACCOUNT,
+            EVENT_LOCATION,
         )
 
         val placeholders = effectiveCalendarIds.joinToString(",") { "?" }
-        val selection = "${CalendarContract.Instances.CALENDAR_ID} IN ($placeholders)"
+        val selection = "$CALENDAR_ID IN ($placeholders)"
         val selectionArgs = effectiveCalendarIds.map { it.toString() }.toTypedArray()
 
         val instances = mutableListOf<CalendarEventInstance>()
@@ -129,29 +153,29 @@ class AndroidCalendarRepository(
                 projection,
                 selection,
                 selectionArgs,
-                "${CalendarContract.Instances.BEGIN} ASC",
+                "$BEGIN ASC",
             )?.use { cursor ->
-                val eventIdIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
-                val calendarIdIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
-                val titleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
-                val beginIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
-                val endIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
-                val allDayIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
-                val selfAttendeeIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.SELF_ATTENDEE_STATUS)
-                val statusIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.STATUS)
-                val rruleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.RRULE)
-                val rdateIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.RDATE)
-                val originalIdIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ORIGINAL_ID)
-                val ownerIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.OWNER_ACCOUNT)
-                val locationIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
+                val eventIdIdx = cursor.getColumnIndexOrThrow(Instances.EVENT_ID)
+                val calendarIdIdx = cursor.getColumnIndexOrThrow(CALENDAR_ID)
+                val titleIdx = cursor.getColumnIndexOrThrow(TITLE)
+                val beginIdx = cursor.getColumnIndexOrThrow(BEGIN)
+                val endIdx = cursor.getColumnIndexOrThrow(END)
+                val allDayIdx = cursor.getColumnIndexOrThrow(ALL_DAY)
+                val selfAttendeeIdx = cursor.getColumnIndexOrThrow(SELF_ATTENDEE_STATUS)
+                val statusIdx = cursor.getColumnIndexOrThrow(STATUS)
+                val rruleIdx = cursor.getColumnIndexOrThrow(RRULE)
+                val rdateIdx = cursor.getColumnIndexOrThrow(RDATE)
+                val originalIdIdx = cursor.getColumnIndexOrThrow(ORIGINAL_ID)
+                val ownerIdx = cursor.getColumnIndexOrThrow(Instances.OWNER_ACCOUNT)
+                val locationIdx = cursor.getColumnIndexOrThrow(EVENT_LOCATION)
 
                 while (cursor.moveToNext()) {
                     val eventId = cursor.getLong(eventIdIdx)
                     val selfAttendeeStatus = cursor.getInt(selfAttendeeIdx)
                     val ownerAccount = cursor.getString(ownerIdx).orEmpty()
                     val isDeclined = when (selfAttendeeStatus) {
-                        CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED -> true
-                        CalendarContract.Attendees.ATTENDEE_STATUS_NONE -> {
+                        ATTENDEE_STATUS_DECLINED -> true
+                        ATTENDEE_STATUS_NONE -> {
                             if (ownerAccount.isNotBlank()) {
                                 attendeeDeclinedCache.getOrPut(eventId to ownerAccount) {
                                     isOwnerDeclinedInAttendees(eventId, ownerAccount)
@@ -176,7 +200,7 @@ class AndroidCalendarRepository(
                             endMillis = cursor.getLong(endIdx),
                             isAllDay = cursor.getInt(allDayIdx) == 1,
                             isDeclined = isDeclined,
-                            isCancelled = cursor.getInt(statusIdx) == CalendarContract.Events.STATUS_CANCELED,
+                            isCancelled = cursor.getInt(statusIdx) == STATUS_CANCELED,
                             isRecurring = !rrule.isNullOrBlank() || !rdate.isNullOrBlank() || !originalId.isNullOrBlank(),
                             rrule = rrule,
                             location = cursor.getString(locationIdx),
@@ -194,21 +218,21 @@ class AndroidCalendarRepository(
     }
 
     private fun isOwnerDeclinedInAttendees(eventId: Long, ownerEmail: String): Boolean {
-        val projection = arrayOf(CalendarContract.Attendees.ATTENDEE_STATUS)
-        val selection = "${CalendarContract.Attendees.EVENT_ID} = ? AND LOWER(${CalendarContract.Attendees.ATTENDEE_EMAIL}) = LOWER(?)"
+        val projection = arrayOf(ATTENDEE_STATUS)
+        val selection = "${Attendees.EVENT_ID} = ? AND LOWER($ATTENDEE_EMAIL) = LOWER(?)"
         val selectionArgs = arrayOf(eventId.toString(), ownerEmail)
 
         return try {
             context.contentResolver.query(
-                CalendarContract.Attendees.CONTENT_URI,
+                Attendees.CONTENT_URI,
                 projection,
                 selection,
                 selectionArgs,
                 null,
             )?.use { cursor ->
-                val statusIdx = cursor.getColumnIndexOrThrow(CalendarContract.Attendees.ATTENDEE_STATUS)
+                val statusIdx = cursor.getColumnIndexOrThrow(ATTENDEE_STATUS)
                 while (cursor.moveToNext()) {
-                    if (cursor.getInt(statusIdx) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) {
+                    if (cursor.getInt(statusIdx) == ATTENDEE_STATUS_DECLINED) {
                         return true
                     }
                 }

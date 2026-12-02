@@ -5,7 +5,7 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.provider.CalendarContract
+import android.provider.CalendarContract.CONTENT_URI
 import android.util.Log
 import com.calendaralarm.worker.CalendarSyncScheduler
 
@@ -38,7 +38,7 @@ class CalendarContentObserver(
         if (isRegistered || !calendarRepository.hasCalendarPermission()) return
         try {
             context.contentResolver.registerContentObserver(
-                CalendarContract.CONTENT_URI,
+                CONTENT_URI,
                 true,
                 observer,
             )

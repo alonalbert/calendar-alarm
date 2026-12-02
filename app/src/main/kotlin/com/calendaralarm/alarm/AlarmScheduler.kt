@@ -1,11 +1,29 @@
 package com.calendaralarm.alarm
 
 import android.app.AlarmManager
+import android.app.AlarmManager.AlarmClockInfo
+import android.app.AlarmManager.RTC_WAKEUP
 import android.app.PendingIntent
+import android.app.PendingIntent.FLAG_IMMUTABLE
+import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Context
+import android.content.Context.ALARM_SERVICE
 import android.content.Intent
-import android.os.Build
+import android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.S
 import android.util.Log
+import com.calendaralarm.alarm.AlarmExtras.ACTION_ALARM_TRIGGER
+import com.calendaralarm.alarm.AlarmExtras.ACTION_PRE_ALARM_TRIGGER
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_ALARM_TRIGGER_MILLIS
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_IS_SNOOZE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_RINGTONE_URI
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.ui.MainActivity
 
@@ -24,10 +42,10 @@ class AndroidAlarmScheduler(
 ) : AlarmScheduler {
 
     private val alarmManager: AlarmManager
-        get() = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        get() = context.getSystemService(ALARM_SERVICE) as AlarmManager
 
     override fun canScheduleExactAlarms(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        return if (SDK_INT >= S) {
             alarmManager.canScheduleExactAlarms()
         } else {
             true
@@ -58,13 +76,13 @@ class AndroidAlarmScheduler(
         try {
             if (canScheduleExactAlarms()) {
                 alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
+                    RTC_WAKEUP,
                     preAlarmTriggerMillis,
                     pendingIntent,
                 )
             } else {
                 alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
+                    RTC_WAKEUP,
                     preAlarmTriggerMillis,
                     pendingIntent,
                 )
@@ -72,7 +90,7 @@ class AndroidAlarmScheduler(
         } catch (e: SecurityException) {
             Log.w(TAG, "Exact alarm permission denied for pre-alarm; falling back to inexact", e)
             alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
+                RTC_WAKEUP,
                 preAlarmTriggerMillis,
                 pendingIntent,
             )
@@ -100,18 +118,18 @@ class AndroidAlarmScheduler(
             context,
             alarm.requestCode,
             Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_CLEAR_TOP
             },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
         try {
             if (canScheduleExactAlarms()) {
-                val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerMillis, showIntent)
+                val alarmClockInfo = AlarmClockInfo(triggerMillis, showIntent)
                 alarmManager.setAlarmClock(alarmClockInfo, operationIntent)
             } else {
                 alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
+                    RTC_WAKEUP,
                     triggerMillis,
                     operationIntent,
                 )
@@ -119,7 +137,7 @@ class AndroidAlarmScheduler(
         } catch (e: SecurityException) {
             Log.w(TAG, "Exact alarm permission denied for alarm clock; falling back to inexact", e)
             alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
+                RTC_WAKEUP,
                 triggerMillis,
                 operationIntent,
             )
@@ -131,36 +149,36 @@ class AndroidAlarmScheduler(
         isSnooze: Boolean,
     ): PendingIntent {
         val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
-            action = AlarmExtras.ACTION_ALARM_TRIGGER
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
-            putExtra(AlarmExtras.EXTRA_EVENT_TITLE, alarm.eventTitle)
-            putExtra(AlarmExtras.EXTRA_EVENT_START_MILLIS, alarm.instanceStartMillis)
-            putExtra(AlarmExtras.EXTRA_ALARM_TRIGGER_MILLIS, alarm.alarmTriggerMillis)
-            putExtra(AlarmExtras.EXTRA_RULE_NAME, alarm.matchedRuleName)
-            putExtra(AlarmExtras.EXTRA_RINGTONE_URI, alarm.ringtoneUri)
-            putExtra(AlarmExtras.EXTRA_REQUEST_CODE, alarm.requestCode)
-            putExtra(AlarmExtras.EXTRA_IS_SNOOZE, isSnooze)
+            action = ACTION_ALARM_TRIGGER
+            putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
+            putExtra(EXTRA_EVENT_TITLE, alarm.eventTitle)
+            putExtra(EXTRA_EVENT_START_MILLIS, alarm.instanceStartMillis)
+            putExtra(EXTRA_ALARM_TRIGGER_MILLIS, alarm.alarmTriggerMillis)
+            putExtra(EXTRA_RULE_NAME, alarm.matchedRuleName)
+            putExtra(EXTRA_RINGTONE_URI, alarm.ringtoneUri)
+            putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
+            putExtra(EXTRA_IS_SNOOZE, isSnooze)
         }
         val reqCode = if (isSnooze) alarm.requestCode + SNOOZE_CODE_OFFSET else alarm.requestCode
         return PendingIntent.getBroadcast(
             context,
             reqCode,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
     }
 
     private fun buildPreAlarmPendingIntent(alarm: ScheduledAlarmEntity): PendingIntent {
         val intent = Intent(context, PreAlarmReceiver::class.java).apply {
-            action = AlarmExtras.ACTION_PRE_ALARM_TRIGGER
-            putExtra(AlarmExtras.EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
-            putExtra(AlarmExtras.EXTRA_REQUEST_CODE, alarm.requestCode)
+            action = ACTION_PRE_ALARM_TRIGGER
+            putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
+            putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
         }
         return PendingIntent.getBroadcast(
             context,
             alarm.requestCode + PRE_ALARM_CODE_OFFSET,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
     }
 

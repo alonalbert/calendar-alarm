@@ -3,10 +3,17 @@ package com.calendaralarm.domain
 import com.calendaralarm.alarm.AlarmScheduler
 import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.AlarmRuleDao
-import com.calendaralarm.data.db.AlarmStatus
+import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
+import com.calendaralarm.data.db.AlarmStatus.DISMISSED
+import com.calendaralarm.data.db.AlarmStatus.PRE_ALARM_SHOWN
+import com.calendaralarm.data.db.AlarmStatus.RINGING
+import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
+import com.calendaralarm.data.db.AlarmStatus.SNOOZED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.data.settings.SettingsRepository
+import com.calendaralarm.domain.AlarmTimeCalculator.Companion.MILLIS_PER_DAY
+import com.calendaralarm.domain.AlarmTimeCalculator.Companion.MILLIS_PER_MINUTE
 
 data class SyncResult(
     val evaluatedInstances: Int,
@@ -46,9 +53,9 @@ class CalendarSyncEngine(
             return SyncResult(0, 0, 0, 0)
         }
 
-        val lookaheadEnd = now + settings.lookaheadDays * AlarmTimeCalculator.MILLIS_PER_DAY
+        val lookaheadEnd = now + settings.lookaheadDays * MILLIS_PER_DAY
         // Query slightly behind now so events whose start hasn't passed yet (or whose alarm is right now) are seen
-        val queryStart = now - AlarmTimeCalculator.MILLIS_PER_MINUTE
+        val queryStart = now - MILLIS_PER_MINUTE
         val instances = calendarRepository.getEventInstances(
             startMillis = queryStart,
             endMillis = lookaheadEnd,
@@ -70,26 +77,26 @@ class CalendarSyncEngine(
             val existing = existingByKey[instance.occurrenceKey]
 
             // Skip past trigger times unless this occurrence is already actively ringing/snoozed
-            val isActivelyRingingOrSnoozed = existing?.status == AlarmStatus.RINGING ||
-                existing?.status == AlarmStatus.SNOOZED
+            val isActivelyRingingOrSnoozed = existing?.status == RINGING ||
+                existing?.status == SNOOZED
             if (times.alarmTriggerMillis <= now && !isActivelyRingingOrSnoozed) {
                 continue
             }
 
             val preservedStatus = when (existing?.status) {
-                AlarmStatus.CANCELLED_BY_USER -> AlarmStatus.CANCELLED_BY_USER
-                AlarmStatus.DISMISSED -> AlarmStatus.DISMISSED
-                AlarmStatus.RINGING -> AlarmStatus.RINGING
-                AlarmStatus.SNOOZED -> AlarmStatus.SNOOZED
-                AlarmStatus.PRE_ALARM_SHOWN -> {
+                CANCELLED_BY_USER -> CANCELLED_BY_USER
+                DISMISSED -> DISMISSED
+                RINGING -> RINGING
+                SNOOZED -> SNOOZED
+                PRE_ALARM_SHOWN -> {
                     // If trigger time changed back outside pre-alarm window, reset to SCHEDULED
                     if (times.preAlarmTriggerMillis != null && now < times.preAlarmTriggerMillis) {
-                        AlarmStatus.SCHEDULED
+                        SCHEDULED
                     } else {
-                        AlarmStatus.PRE_ALARM_SHOWN
+                        PRE_ALARM_SHOWN
                     }
                 }
-                else -> AlarmStatus.SCHEDULED
+                else -> SCHEDULED
             }
 
             val entity = ScheduledAlarmEntity(
@@ -105,7 +112,7 @@ class CalendarSyncEngine(
                 matchedRuleName = resolved.rule.displayTitle,
                 leadTimeMinutes = resolved.leadTimeMinutes,
                 alarmTriggerMillis = times.alarmTriggerMillis,
-                snoozeUntilMillis = if (preservedStatus == AlarmStatus.SNOOZED) existing?.snoozeUntilMillis else null,
+                snoozeUntilMillis = if (preservedStatus == SNOOZED) existing?.snoozeUntilMillis else null,
                 preAlarmNotificationMinutes = resolved.preAlarmNotificationMinutes,
                 preAlarmTriggerMillis = times.preAlarmTriggerMillis,
                 ringtoneUri = resolved.ringtoneUri,
@@ -125,7 +132,7 @@ class CalendarSyncEngine(
             if (existing.occurrenceKey !in desiredByKey) {
                 // Keep currently ringing/snoozed alarm until user stops it, unless event was explicitly removed/declined
                 // Wait: if an event was deleted or RSVP changed to NO, we SHOULD cancel future scheduled/pre-alarm ones
-                if (existing.status != AlarmStatus.RINGING) {
+                if (existing.status != RINGING) {
                     alarmScheduler.cancelAllFor(existing)
                     keysToDelete.add(existing.occurrenceKey)
                     if (existing.isActive) {
@@ -142,7 +149,7 @@ class CalendarSyncEngine(
         for (desired in desiredByKey.values) {
             val existing = existingByKey[desired.occurrenceKey]
 
-            if (desired.status == AlarmStatus.CANCELLED_BY_USER || desired.status == AlarmStatus.DISMISSED) {
+            if (desired.status == CANCELLED_BY_USER || desired.status == DISMISSED) {
                 alarmScheduler.cancelAllFor(desired)
                 if (existing != desired) {
                     scheduledAlarmDao.upsert(desired)
@@ -150,14 +157,14 @@ class CalendarSyncEngine(
                 continue
             }
 
-            if (desired.status == AlarmStatus.RINGING) {
+            if (desired.status == RINGING) {
                 if (existing != desired) {
                     scheduledAlarmDao.upsert(desired)
                 }
                 continue
             }
 
-            if (desired.status == AlarmStatus.SNOOZED && desired.snoozeUntilMillis != null) {
+            if (desired.status == SNOOZED && desired.snoozeUntilMillis != null) {
                 if (desired.snoozeUntilMillis > now) {
                     alarmScheduler.scheduleSnoozeAlarm(desired, desired.snoozeUntilMillis)
                 }
@@ -188,9 +195,9 @@ class CalendarSyncEngine(
             )
 
             val finalEntity = when {
-                showPreAlarmNow && desired.status != AlarmStatus.PRE_ALARM_SHOWN -> {
+                showPreAlarmNow && desired.status != PRE_ALARM_SHOWN -> {
                     if (alarmScheduler.showPreAlarmNow(desired)) {
-                        desired.copy(status = AlarmStatus.PRE_ALARM_SHOWN)
+                        desired.copy(status = PRE_ALARM_SHOWN)
                     } else {
                         desired
                     }
@@ -211,7 +218,7 @@ class CalendarSyncEngine(
         }
 
         // 3. Prune old historical records (> 24h past end time)
-        scheduledAlarmDao.pruneOlderThan(now - AlarmTimeCalculator.MILLIS_PER_DAY)
+        scheduledAlarmDao.pruneOlderThan(now - MILLIS_PER_DAY)
 
         return SyncResult(
             evaluatedInstances = instances.size,

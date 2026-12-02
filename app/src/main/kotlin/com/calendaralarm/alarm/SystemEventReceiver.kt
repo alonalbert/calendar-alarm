@@ -1,9 +1,13 @@
 package com.calendaralarm.alarm
 
-import android.app.AlarmManager
+import android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.Intent.ACTION_BOOT_COMPLETED
+import android.content.Intent.ACTION_MY_PACKAGE_REPLACED
+import android.content.Intent.ACTION_TIMEZONE_CHANGED
+import android.content.Intent.ACTION_TIME_CHANGED
 import android.util.Log
 import com.calendaralarm.worker.CalendarSyncScheduler
 import org.koin.core.component.KoinComponent
@@ -19,11 +23,11 @@ class SystemEventReceiver : BroadcastReceiver(), KoinComponent {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        val relevant = action == Intent.ACTION_BOOT_COMPLETED ||
-            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
-            action == Intent.ACTION_TIME_CHANGED ||
-            action == Intent.ACTION_TIMEZONE_CHANGED ||
-            action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        val relevant = action == ACTION_BOOT_COMPLETED ||
+            action == ACTION_MY_PACKAGE_REPLACED ||
+            action == ACTION_TIME_CHANGED ||
+            action == ACTION_TIMEZONE_CHANGED ||
+            action == ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
 
         if (!relevant) return
 

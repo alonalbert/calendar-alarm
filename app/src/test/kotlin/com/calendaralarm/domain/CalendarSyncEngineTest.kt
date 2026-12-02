@@ -7,7 +7,12 @@ import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.AlarmRuleDao
 import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.AlarmStatus
-import com.calendaralarm.data.db.MatchType
+import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
+import com.calendaralarm.data.db.AlarmStatus.PRE_ALARM_SHOWN
+import com.calendaralarm.data.db.AlarmStatus.RINGING
+import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
+import com.calendaralarm.data.db.AlarmStatus.SNOOZED
+import com.calendaralarm.data.db.MatchType.CONTAINS
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.data.settings.GlobalSettings
@@ -65,7 +70,7 @@ class CalendarSyncEngineTest {
     @Test
     fun ignoresAllDayAndRsvpNoEventsEvenWhenTitleMatchesRule() = runTest {
         val h = createHarness()
-        h.ruleDao.upsert(AlarmRuleEntity(id = 1, pattern = "Standup", matchType = MatchType.CONTAINS))
+        h.ruleDao.upsert(AlarmRuleEntity(id = 1, pattern = "Standup", matchType = CONTAINS))
 
         h.calendarRepo.instances = listOf(
             CalendarEventInstance(1, 1, "Daily Standup", baseNow + 2 * hour, baseNow + 3 * hour, isAllDay = true, isDeclined = false, isCancelled = false, isRecurring = false),
@@ -147,12 +152,12 @@ class CalendarSyncEngineTest {
         h.engine.sync()
 
         val key = "7_$eventStart"
-        h.alarmDao.updateStatus(key, AlarmStatus.CANCELLED_BY_USER)
+        h.alarmDao.updateStatus(key, CANCELLED_BY_USER)
         h.scheduler.scheduledAlarms.clear()
 
         // Re-sync with unchanged event -> must remain CANCELLED_BY_USER and not reschedule
         h.engine.sync()
-        assertEquals(AlarmStatus.CANCELLED_BY_USER, h.alarmDao.getByKey(key)?.status)
+        assertEquals(CANCELLED_BY_USER, h.alarmDao.getByKey(key)?.status)
         assertTrue(h.scheduler.scheduledAlarms.isEmpty())
 
         // Event moves by 30 min -> new occurrenceKey schedules fresh
@@ -162,7 +167,7 @@ class CalendarSyncEngineTest {
         )
         h.engine.sync()
         assertEquals(1, h.alarmDao.getAll().size)
-        assertEquals(AlarmStatus.SCHEDULED, h.alarmDao.getAll().first().status)
+        assertEquals(SCHEDULED, h.alarmDao.getAll().first().status)
         assertEquals(1, h.scheduler.scheduledAlarms.size)
     }
 
@@ -180,7 +185,7 @@ class CalendarSyncEngineTest {
         h.engine.sync()
 
         assertEquals(1, h.scheduler.immediatePreAlarms.size)
-        assertEquals(AlarmStatus.PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
+        assertEquals(PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
     }
 
     @Test
@@ -197,13 +202,13 @@ class CalendarSyncEngineTest {
 
         h.engine.sync()
         assertTrue(h.scheduler.immediatePreAlarms.isEmpty())
-        assertEquals(AlarmStatus.SCHEDULED, h.alarmDao.getAll().first().status)
+        assertEquals(SCHEDULED, h.alarmDao.getAll().first().status)
 
         // User enables notifications and sync runs again -> pre-alarm now posts and transitions to PRE_ALARM_SHOWN
         h.scheduler.allowImmediatePreAlarm = true
         h.engine.sync()
         assertEquals(1, h.scheduler.immediatePreAlarms.size)
-        assertEquals(AlarmStatus.PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
+        assertEquals(PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
     }
 
     private data class TestHarness(
@@ -279,7 +284,7 @@ class CalendarSyncEngineTest {
             flow.value = flow.value.filterNot { it.occurrenceKey in keySet }
         }
         override suspend fun pruneOlderThan(cutoffMillis: Long) {
-            flow.value = flow.value.filterNot { it.instanceEndMillis < cutoffMillis && it.status != AlarmStatus.RINGING && it.status != AlarmStatus.SNOOZED }
+            flow.value = flow.value.filterNot { it.instanceEndMillis < cutoffMillis && it.status != RINGING && it.status != SNOOZED }
         }
     }
 
