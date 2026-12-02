@@ -2,7 +2,6 @@ package com.calendaralarm.ui.upcoming
 
 import android.text.format.DateFormat
 import android.text.format.DateUtils
-import android.text.format.DateUtils.DAY_IN_MILLIS
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,11 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +99,7 @@ fun UpcomingScreen(
     LaunchedEffect(Unit) {
         while (true) {
             nowMillis = System.currentTimeMillis()
-            delay(30_000L)
+            delay(30.seconds)
         }
     }
 
@@ -258,7 +262,7 @@ private fun NextAlarmHeroCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (nextAlarm != null) {
-                val countdown = formatCountdown(nextAlarm.effectiveTriggerMillis - nowMillis)
+                val countdown = formatCountdown((nextAlarm.effectiveTriggerMillis - nowMillis).milliseconds)
                 val triggerTime = DateFormat.getTimeFormat(context).format(Date(nextAlarm.effectiveTriggerMillis))
                 Text(
                     text = countdown,
@@ -407,7 +411,7 @@ private fun UpcomingAlarmCard(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Event starts at $eventStartTime (${alarm.leadTimeMinutes}m before)",
+                        text = "Event starts at $eventStartTime (${alarm.leadTime.inWholeMinutes}m before)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -538,25 +542,22 @@ private fun EmptyStateCard(
     }
 }
 
-private fun formatCountdown(deltaMillis: Long): String {
-    if (deltaMillis <= 60_000L) return "In less than 1 min"
-    val totalMinutes = (deltaMillis / 60_000L)
-    val days = totalMinutes / (60 * 24)
-    val hours = (totalMinutes % (60 * 24)) / 60
-    val minutes = totalMinutes % 60
-
-    return buildString {
-        append("In ")
-        if (days > 0) append("${days}d ")
-        if (hours > 0) append("${hours}h ")
-        if (minutes > 0 || (days == 0L && hours == 0L)) append("${minutes}m")
-    }.trim()
+private fun formatCountdown(remaining: Duration): String {
+    if (remaining <= 1.minutes) return "In less than 1 min"
+    return remaining.toComponents { days, hours, minutes, _, _ ->
+        buildString {
+            append("In ")
+            if (days > 0) append("${days}d ")
+            if (hours > 0) append("${hours}h ")
+            if (minutes > 0 || (days == 0L && hours == 0)) append("${minutes}m")
+        }.trim()
+    }
 }
 
 private fun formatRelativeDate(timeMillis: Long): String {
     return when {
         DateUtils.isToday(timeMillis) -> "Today"
-        DateUtils.isToday(timeMillis - DAY_IN_MILLIS) -> "Tomorrow"
+        DateUtils.isToday(timeMillis - 1.days.inWholeMilliseconds) -> "Tomorrow"
         else -> SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(timeMillis))
     }
 }

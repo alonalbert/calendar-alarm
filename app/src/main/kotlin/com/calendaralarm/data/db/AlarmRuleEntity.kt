@@ -3,6 +3,8 @@ package com.calendaralarm.data.db
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.calendaralarm.data.db.MatchType.CONTAINS
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 enum class MatchType(val displayLabel: String) {
     CONTAINS("Contains"),
@@ -31,4 +33,10 @@ data class AlarmRuleEntity(
 ) {
     val displayTitle: String
         get() = name.ifBlank { pattern }
+
+    val leadTime: Duration?
+        get() = leadTimeMinutes?.minutes
+
+    val preAlarmNotification: Duration?
+        get() = preAlarmNotificationMinutes?.minutes
 }

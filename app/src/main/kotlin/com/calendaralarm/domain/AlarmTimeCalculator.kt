@@ -1,6 +1,8 @@
 package com.calendaralarm.domain
 
 import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 data class ComputedAlarmTimes(
     val alarmTriggerMillis: Long,
@@ -11,12 +13,12 @@ class AlarmTimeCalculator {
 
     fun compute(
         eventStartMillis: Long,
-        leadTimeMinutes: Int,
-        preAlarmNotificationMinutes: Int,
+        leadTime: Duration,
+        preAlarmNotification: Duration,
     ): ComputedAlarmTimes {
-        val alarmTriggerMillis = eventStartMillis - leadTimeMinutes.coerceAtLeast(0) * MILLIS_PER_MINUTE
-        val preAlarmTriggerMillis = if (preAlarmNotificationMinutes > 0) {
-            alarmTriggerMillis - preAlarmNotificationMinutes * MILLIS_PER_MINUTE
+        val alarmTriggerMillis = eventStartMillis - leadTime.coerceAtLeast(Duration.ZERO).inWholeMilliseconds
+        val preAlarmTriggerMillis = if (preAlarmNotification > Duration.ZERO) {
+            alarmTriggerMillis - preAlarmNotification.inWholeMilliseconds
         } else {
             null
         }
@@ -26,8 +28,8 @@ class AlarmTimeCalculator {
         )
     }
 
-    fun computeSnoozeTrigger(nowMillis: Long, snoozeMinutes: Int): Long =
-        nowMillis + snoozeMinutes.coerceAtLeast(1) * MILLIS_PER_MINUTE
+    fun computeSnoozeTrigger(nowMillis: Long, snoozeDuration: Duration): Long =
+        nowMillis + snoozeDuration.coerceAtLeast(1.minutes).inWholeMilliseconds
 
     fun shouldShowPreAlarmImmediately(
         nowMillis: Long,
@@ -46,10 +48,5 @@ class AlarmTimeCalculator {
         val positive = if (hash == Int.MIN_VALUE) 1 else abs(hash)
         // Reserve top bit space so pre-alarm and main alarm request codes never collide
         return (positive % 500_000_000) + 1
-    }
-
-    companion object {
-        const val MILLIS_PER_MINUTE = 60_000L
-        const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
     }
 }

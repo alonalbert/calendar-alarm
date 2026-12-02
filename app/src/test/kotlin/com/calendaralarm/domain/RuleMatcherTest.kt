@@ -12,14 +12,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 class RuleMatcherTest {
 
     private val matcher = RuleMatcher()
     private val defaultSettings = GlobalSettings(
-        defaultLeadTimeMinutes = 10,
+        defaultLeadTime = 10.minutes,
         defaultRingtoneUri = "content://alarm/default",
-        defaultPreAlarmNotificationMinutes = 15,
+        defaultPreAlarmNotification = 15.minutes,
     )
 
     @Test
@@ -93,9 +95,9 @@ class RuleMatcherTest {
 
         assertNotNull(resolved)
         assertEquals(2L, resolved!!.rule.id)
-        assertEquals(30, resolved.leadTimeMinutes)
+        assertEquals(30.minutes, resolved.leadTime)
         assertEquals("content://alarm/default", resolved.ringtoneUri)
-        assertEquals(0, resolved.preAlarmNotificationMinutes)
+        assertEquals(Duration.ZERO, resolved.preAlarmNotification)
     }
 
     @Test
@@ -104,9 +106,9 @@ class RuleMatcherTest {
         val resolved = matcher.findBestMatch("Team Standup", listOf(rule), defaultSettings)
 
         assertNotNull(resolved)
-        assertEquals(10, resolved!!.leadTimeMinutes)
+        assertEquals(10.minutes, resolved!!.leadTime)
         assertEquals("content://alarm/default", resolved.ringtoneUri)
-        assertEquals(15, resolved.preAlarmNotificationMinutes)
+        assertEquals(15.minutes, resolved.preAlarmNotification)
     }
 
     @Test

@@ -53,6 +53,7 @@ import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.settings.GlobalSettings
 import com.calendaralarm.ui.theme.AppIcons.MusicNote
 import com.calendaralarm.ui.theme.AppIcons.Schedule
+import kotlin.time.Duration
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,14 +180,15 @@ private fun RuleCard(
     onMoveDown: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val leadText = rule.leadTimeMinutes?.let { "${it}m before start" }
-        ?: "Default (${settings.defaultLeadTimeMinutes}m)"
-    val preAlarmMinutes = rule.preAlarmNotificationMinutes ?: settings.defaultPreAlarmNotificationMinutes
+    val leadText = rule.leadTime?.let { "${it.inWholeMinutes}m before start" }
+        ?: "Default (${settings.defaultLeadTime.inWholeMinutes}m)"
+    val rulePreAlarm = rule.preAlarmNotification
+    val preAlarm = rulePreAlarm ?: settings.defaultPreAlarmNotification
     val preText = when {
-        rule.preAlarmNotificationMinutes == 0 -> "Pre-alarm off"
-        rule.preAlarmNotificationMinutes != null -> "${rule.preAlarmNotificationMinutes}m pre-notice"
-        preAlarmMinutes == 0 -> "Default (off)"
-        else -> "Default (${preAlarmMinutes}m)"
+        rulePreAlarm == Duration.ZERO -> "Pre-alarm off"
+        rulePreAlarm != null -> "${rulePreAlarm.inWholeMinutes}m pre-notice"
+        preAlarm == Duration.ZERO -> "Default (off)"
+        else -> "Default (${preAlarm.inWholeMinutes}m)"
     }
     val ringtoneText = rule.ringtoneTitle ?: "Default (${settings.defaultRingtoneTitle})"
 

@@ -67,6 +67,7 @@ import com.calendaralarm.data.db.MatchType
 import com.calendaralarm.data.db.MatchType.CONTAINS
 import com.calendaralarm.data.settings.GlobalSettings
 import com.calendaralarm.ui.theme.AppIcons.MusicNote
+import kotlin.time.Duration
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,15 +94,15 @@ fun RuleEditorSheet(
     var matchType by remember(initialRule) { mutableStateOf(initialRule?.matchType ?: CONTAINS) }
     var caseSensitive by remember(initialRule) { mutableStateOf(initialRule?.caseSensitive ?: false) }
 
-    var overrideLeadTime by remember(initialRule) { mutableStateOf(initialRule?.leadTimeMinutes != null) }
+    var overrideLeadTime by remember(initialRule) { mutableStateOf(initialRule?.leadTime != null) }
     var leadTimeInput by remember(initialRule) {
-        mutableStateOf((initialRule?.leadTimeMinutes ?: globalSettings.defaultLeadTimeMinutes).toString())
+        mutableStateOf((initialRule?.leadTime ?: globalSettings.defaultLeadTime).inWholeMinutes.toString())
     }
 
-    var overridePreAlarm by remember(initialRule) { mutableStateOf(initialRule?.preAlarmNotificationMinutes != null) }
+    var overridePreAlarm by remember(initialRule) { mutableStateOf(initialRule?.preAlarmNotification != null) }
     var preAlarmInput by remember(initialRule) {
         mutableStateOf(
-            (initialRule?.preAlarmNotificationMinutes ?: globalSettings.defaultPreAlarmNotificationMinutes).toString(),
+            (initialRule?.preAlarmNotification ?: globalSettings.defaultPreAlarmNotification).inWholeMinutes.toString(),
         )
     }
 
@@ -289,7 +290,7 @@ fun RuleEditorSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Custom alarm lead time", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = "Global default: ${globalSettings.defaultLeadTimeMinutes} min before start",
+                        text = "Global default: ${globalSettings.defaultLeadTime.inWholeMinutes} min before start",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -316,10 +317,10 @@ fun RuleEditorSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Custom pre-alarm notice", style = MaterialTheme.typography.bodyLarge)
-                    val globalPreText = if (globalSettings.defaultPreAlarmNotificationMinutes == 0) {
+                    val globalPreText = if (globalSettings.defaultPreAlarmNotification == Duration.ZERO) {
                         "Off"
                     } else {
-                        "${globalSettings.defaultPreAlarmNotificationMinutes} min before alarm"
+                        "${globalSettings.defaultPreAlarmNotification.inWholeMinutes} min before alarm"
                     }
                     Text(
                         text = "Global default: $globalPreText",

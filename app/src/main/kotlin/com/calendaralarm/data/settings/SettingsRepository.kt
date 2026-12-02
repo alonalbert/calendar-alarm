@@ -12,6 +12,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "calendar_alarm_settings",
@@ -20,14 +23,14 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 interface SettingsRepository {
     val settingsFlow: Flow<GlobalSettings>
     suspend fun getSettings(): GlobalSettings
-    suspend fun updateDefaultLeadTime(minutes: Int)
+    suspend fun updateDefaultLeadTime(duration: Duration)
     suspend fun updateDefaultRingtone(uri: String?, title: String)
-    suspend fun updateDefaultPreAlarmNotificationMinutes(minutes: Int)
-    suspend fun updateSnoozeMinutes(minutes: Int)
-    suspend fun updateAutoSilenceMinutes(minutes: Int)
+    suspend fun updateDefaultPreAlarmNotification(duration: Duration)
+    suspend fun updateSnoozeDuration(duration: Duration)
+    suspend fun updateAutoSilenceDuration(duration: Duration)
     suspend fun updateVibrateEnabled(enabled: Boolean)
     suspend fun updateGradualVolumeEnabled(enabled: Boolean)
-    suspend fun updateLookaheadDays(days: Int)
+    suspend fun updateLookaheadWindow(duration: Duration)
     suspend fun updateSelectedCalendarIds(ids: Set<Long>?)
 }
 
@@ -47,23 +50,24 @@ class DataStoreSettingsRepository(
         }
 
         GlobalSettings(
-            defaultLeadTimeMinutes = prefs[KEY_DEFAULT_LEAD_TIME_MINUTES] ?: 10,
+            defaultLeadTime = (prefs[KEY_DEFAULT_LEAD_TIME_MINUTES] ?: 10).minutes,
             defaultRingtoneUri = prefs[KEY_DEFAULT_RINGTONE_URI],
             defaultRingtoneTitle = prefs[KEY_DEFAULT_RINGTONE_TITLE] ?: "System default alarm",
-            defaultPreAlarmNotificationMinutes = prefs[KEY_DEFAULT_PRE_ALARM_MINUTES] ?: 15,
-            snoozeMinutes = prefs[KEY_SNOOZE_MINUTES] ?: 5,
-            autoSilenceMinutes = prefs[KEY_AUTO_SILENCE_MINUTES] ?: 10,
+            defaultPreAlarmNotification = (prefs[KEY_DEFAULT_PRE_ALARM_MINUTES] ?: 15).minutes,
+            snoozeDuration = (prefs[KEY_SNOOZE_MINUTES] ?: 5).minutes,
+            autoSilenceDuration = (prefs[KEY_AUTO_SILENCE_MINUTES] ?: 10).minutes,
             vibrateEnabled = prefs[KEY_VIBRATE_ENABLED] ?: true,
             gradualVolumeEnabled = prefs[KEY_GRADUAL_VOLUME_ENABLED] ?: true,
-            lookaheadDays = prefs[KEY_LOOKAHEAD_DAYS] ?: 14,
+            lookaheadWindow = (prefs[KEY_LOOKAHEAD_DAYS] ?: 14).days,
             selectedCalendarIds = selectedIds,
         )
     }
 
     override suspend fun getSettings(): GlobalSettings = settingsFlow.first()
 
-    override suspend fun updateDefaultLeadTime(minutes: Int) {
-        context.settingsDataStore.edit { it[KEY_DEFAULT_LEAD_TIME_MINUTES] = minutes.coerceIn(0, 1440) }
+    override suspend fun updateDefaultLeadTime(duration: Duration) {
+        val clamped = duration.coerceIn(Duration.ZERO, 1.days)
+        context.settingsDataStore.edit { it[KEY_DEFAULT_LEAD_TIME_MINUTES] = clamped.inWholeMinutes.toInt() }
     }
 
     override suspend fun updateDefaultRingtone(uri: String?, title: String) {
@@ -77,16 +81,19 @@ class DataStoreSettingsRepository(
         }
     }
 
-    override suspend fun updateDefaultPreAlarmNotificationMinutes(minutes: Int) {
-        context.settingsDataStore.edit { it[KEY_DEFAULT_PRE_ALARM_MINUTES] = minutes.coerceIn(0, 1440) }
+    override suspend fun updateDefaultPreAlarmNotification(duration: Duration) {
+        val clamped = duration.coerceIn(Duration.ZERO, 1.days)
+        context.settingsDataStore.edit { it[KEY_DEFAULT_PRE_ALARM_MINUTES] = clamped.inWholeMinutes.toInt() }
     }
 
-    override suspend fun updateSnoozeMinutes(minutes: Int) {
-        context.settingsDataStore.edit { it[KEY_SNOOZE_MINUTES] = minutes.coerceIn(1, 60) }
+    override suspend fun updateSnoozeDuration(duration: Duration) {
+        val clamped = duration.coerceIn(1.minutes, 60.minutes)
+        context.settingsDataStore.edit { it[KEY_SNOOZE_MINUTES] = clamped.inWholeMinutes.toInt() }
     }
 
-    override suspend fun updateAutoSilenceMinutes(minutes: Int) {
-        context.settingsDataStore.edit { it[KEY_AUTO_SILENCE_MINUTES] = minutes.coerceIn(1, 60) }
+    override suspend fun updateAutoSilenceDuration(duration: Duration) {
+        val clamped = duration.coerceIn(1.minutes, 60.minutes)
+        context.settingsDataStore.edit { it[KEY_AUTO_SILENCE_MINUTES] = clamped.inWholeMinutes.toInt() }
     }
 
     override suspend fun updateVibrateEnabled(enabled: Boolean) {
@@ -97,8 +104,9 @@ class DataStoreSettingsRepository(
         context.settingsDataStore.edit { it[KEY_GRADUAL_VOLUME_ENABLED] = enabled }
     }
 
-    override suspend fun updateLookaheadDays(days: Int) {
-        context.settingsDataStore.edit { it[KEY_LOOKAHEAD_DAYS] = days.coerceIn(1, 60) }
+    override suspend fun updateLookaheadWindow(duration: Duration) {
+        val clamped = duration.coerceIn(1.days, 60.days)
+        context.settingsDataStore.edit { it[KEY_LOOKAHEAD_DAYS] = clamped.inWholeDays.toInt() }
     }
 
     override suspend fun updateSelectedCalendarIds(ids: Set<Long>?) {

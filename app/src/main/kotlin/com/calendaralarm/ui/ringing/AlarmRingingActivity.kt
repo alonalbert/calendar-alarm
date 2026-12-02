@@ -67,6 +67,9 @@ import org.koin.android.ext.android.inject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Full-screen lock-screen alarm UI styled after Google Clock.
@@ -96,7 +99,7 @@ class AlarmRingingActivity : ComponentActivity() {
                 val title = activeAlarm?.eventTitle ?: initialTitle
                 val eventStartMillis = activeAlarm?.eventStartMillis ?: initialEventStart
                 val ruleName = activeAlarm?.ruleName ?: initialRuleName
-                val snoozeMinutes = settings?.snoozeMinutes ?: 5
+                val snoozeDuration = settings?.snoozeDuration ?: 5.minutes
 
                 // Auto-close if dismissed/snoozed from the notification shade or auto-silenced
                 var sawActiveAlarm by remember { mutableStateOf(activeAlarm != null) }
@@ -112,7 +115,7 @@ class AlarmRingingActivity : ComponentActivity() {
                     eventTitle = title,
                     eventStartMillis = eventStartMillis,
                     ruleName = ruleName,
-                    snoozeMinutes = snoozeMinutes,
+                    snoozeDuration = snoozeDuration,
                     onSnooze = {
                         sendAlarmAction(ACTION_SNOOZE_ALARM, occurrenceKey)
                         finishAndRemoveTask()
@@ -157,7 +160,7 @@ private fun AlarmRingingScreen(
     eventTitle: String,
     eventStartMillis: Long,
     ruleName: String,
-    snoozeMinutes: Int,
+    snoozeDuration: Duration,
     onSnooze: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -167,14 +170,14 @@ private fun AlarmRingingScreen(
     LaunchedEffect(Unit) {
         while (true) {
             nowMillis = System.currentTimeMillis()
-            delay(1_000L)
+            delay(1.seconds)
         }
     }
 
     val currentTimeText = remember(nowMillis) {
         DateFormat.getTimeFormat(context).format(Date(nowMillis))
     }
-    val currentDateText = remember(nowMillis / 60_000L) {
+    val currentDateText = remember(nowMillis / 1.minutes.inWholeMilliseconds) {
         SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date(nowMillis))
     }
     val eventStartText = remember(eventStartMillis) {
@@ -285,7 +288,7 @@ private fun AlarmRingingScreen(
                         ) {
                             Icon(Snooze, contentDescription = null)
                             Spacer(modifier = Modifier.padding(4.dp))
-                            Text("Snooze ${snoozeMinutes}m")
+                            Text("Snooze ${snoozeDuration.inWholeMinutes}m")
                         }
 
                         Button(

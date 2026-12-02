@@ -8,12 +8,13 @@ import com.calendaralarm.data.db.MatchType.REGEX
 import com.calendaralarm.data.db.MatchType.STARTS_WITH
 import com.calendaralarm.data.settings.GlobalSettings
 import kotlin.text.RegexOption.IGNORE_CASE
+import kotlin.time.Duration
 
 data class ResolvedAlarmConfig(
     val rule: AlarmRuleEntity,
-    val leadTimeMinutes: Int,
+    val leadTime: Duration,
     val ringtoneUri: String?,
-    val preAlarmNotificationMinutes: Int,
+    val preAlarmNotification: Duration,
 )
 
 /**
@@ -49,11 +50,11 @@ class RuleMatcher {
 
         return ResolvedAlarmConfig(
             rule = matchedRule,
-            leadTimeMinutes = (matchedRule.leadTimeMinutes ?: settings.defaultLeadTimeMinutes).coerceAtLeast(0),
+            leadTime = (matchedRule.leadTime ?: settings.defaultLeadTime).coerceAtLeast(Duration.ZERO),
             ringtoneUri = matchedRule.ringtoneUri ?: settings.defaultRingtoneUri,
-            preAlarmNotificationMinutes = (
-                matchedRule.preAlarmNotificationMinutes ?: settings.defaultPreAlarmNotificationMinutes
-                ).coerceAtLeast(0),
+            preAlarmNotification = (
+                matchedRule.preAlarmNotification ?: settings.defaultPreAlarmNotification
+                ).coerceAtLeast(Duration.ZERO),
         )
     }
 
