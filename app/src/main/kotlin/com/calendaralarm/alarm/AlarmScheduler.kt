@@ -16,10 +16,8 @@ import android.os.Build.VERSION_CODES.S
 import android.util.Log
 import com.calendaralarm.alarm.AlarmExtras.ACTION_ALARM_TRIGGER
 import com.calendaralarm.alarm.AlarmExtras.ACTION_PRE_ALARM_TRIGGER
-import com.calendaralarm.alarm.AlarmExtras.EXTRA_ALARM_TRIGGER_MILLIS
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
-import com.calendaralarm.alarm.AlarmExtras.EXTRA_IS_SNOOZE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RINGTONE_URI
@@ -153,11 +151,9 @@ class AndroidAlarmScheduler(
             putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
             putExtra(EXTRA_EVENT_TITLE, alarm.eventTitle)
             putExtra(EXTRA_EVENT_START_MILLIS, alarm.instanceStartMillis)
-            putExtra(EXTRA_ALARM_TRIGGER_MILLIS, alarm.alarmTriggerMillis)
             putExtra(EXTRA_RULE_NAME, alarm.matchedRuleName)
             putExtra(EXTRA_RINGTONE_URI, alarm.ringtoneUri)
             putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
-            putExtra(EXTRA_IS_SNOOZE, isSnooze)
         }
         val reqCode = if (isSnooze) alarm.requestCode + SNOOZE_CODE_OFFSET else alarm.requestCode
         return PendingIntent.getBroadcast(
@@ -172,7 +168,6 @@ class AndroidAlarmScheduler(
         val intent = Intent(context, PreAlarmReceiver::class.java).apply {
             action = ACTION_PRE_ALARM_TRIGGER
             putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
-            putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
         }
         return PendingIntent.getBroadcast(
             context,

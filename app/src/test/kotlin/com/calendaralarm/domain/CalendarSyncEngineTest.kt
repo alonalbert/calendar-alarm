@@ -46,7 +46,6 @@ class CalendarSyncEngineTest {
         val alarmDao = FakeScheduledAlarmDao()
         val settingsRepo = FakeSettingsRepository(settings)
         val scheduler = FakeAlarmScheduler()
-        var currentNow = nowMillis
         val engine = CalendarSyncEngine(
             calendarRepository = calendarRepo,
             ruleDao = ruleDao,
@@ -56,16 +55,14 @@ class CalendarSyncEngineTest {
             ruleMatcher = RuleMatcher(),
             timeCalculator = AlarmTimeCalculator(),
             alarmScheduler = scheduler,
-            clock = Clock { currentNow },
+            clock = Clock { nowMillis },
         )
         return TestHarness(
             engine = engine,
             calendarRepo = calendarRepo,
             ruleDao = ruleDao,
             alarmDao = alarmDao,
-            settingsRepo = settingsRepo,
             scheduler = scheduler,
-            setNow = { currentNow = it },
         )
     }
 
@@ -75,9 +72,9 @@ class CalendarSyncEngineTest {
         h.ruleDao.upsert(AlarmRuleEntity(id = 1, pattern = "Standup", matchType = CONTAINS))
 
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(1, 1, "Daily Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, isAllDay = true, isDeclined = false, isCancelled = false, isRecurring = false),
-            CalendarEventInstance(2, 1, "Daily Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, isAllDay = false, isDeclined = true, isCancelled = false, isRecurring = false),
-            CalendarEventInstance(3, 1, "Daily Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, isAllDay = false, isDeclined = false, isCancelled = false, isRecurring = false),
+            CalendarEventInstance(1, "Daily Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, isAllDay = true, isDeclined = false, isCancelled = false, isRecurring = false),
+            CalendarEventInstance(2, "Daily Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, isAllDay = false, isDeclined = true, isCancelled = false, isRecurring = false),
+            CalendarEventInstance(3, "Daily Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, isAllDay = false, isDeclined = false, isCancelled = false, isRecurring = false),
         )
 
         val result = h.engine.sync()
@@ -96,9 +93,9 @@ class CalendarSyncEngineTest {
         h.ruleDao.upsert(AlarmRuleEntity(id = 1, pattern = "Standup"))
 
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(10, 1, "Team Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, false, false, false, isRecurring = true, rrule = "FREQ=DAILY"),
-            CalendarEventInstance(10, 1, "Team Standup", baseNow + (1.days + 2.hours).inWholeMilliseconds, baseNow + (1.days + 3.hours).inWholeMilliseconds, false, false, false, isRecurring = true, rrule = "FREQ=DAILY"),
-            CalendarEventInstance(10, 1, "Team Standup", baseNow + (2.days + 2.hours).inWholeMilliseconds, baseNow + (2.days + 3.hours).inWholeMilliseconds, false, false, false, isRecurring = true, rrule = "FREQ=DAILY"),
+            CalendarEventInstance(10, "Team Standup", baseNow + 2.hours.inWholeMilliseconds, baseNow + 3.hours.inWholeMilliseconds, false, false, false, isRecurring = true),
+            CalendarEventInstance(10, "Team Standup", baseNow + (1.days + 2.hours).inWholeMilliseconds, baseNow + (1.days + 3.hours).inWholeMilliseconds, false, false, false, isRecurring = true),
+            CalendarEventInstance(10, "Team Standup", baseNow + (2.days + 2.hours).inWholeMilliseconds, baseNow + (2.days + 3.hours).inWholeMilliseconds, false, false, false, isRecurring = true),
         )
 
         val result = h.engine.sync()
@@ -115,7 +112,7 @@ class CalendarSyncEngineTest {
 
         val originalStart = baseNow + 4.hours.inWholeMilliseconds
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(50, 1, "Flight to NYC", originalStart, originalStart + 3.hours.inWholeMilliseconds, false, false, false, false),
+            CalendarEventInstance(50, "Flight to NYC", originalStart, originalStart + 3.hours.inWholeMilliseconds, false, false, false, false),
         )
         h.engine.sync()
         assertEquals(1, h.alarmDao.getAll().size)
@@ -124,7 +121,7 @@ class CalendarSyncEngineTest {
         // Event moves 2 hours later -> old cancelled, new scheduled
         val movedStart = baseNow + 6.hours.inWholeMilliseconds
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(50, 1, "Flight to NYC", movedStart, movedStart + 3.hours.inWholeMilliseconds, false, false, false, false),
+            CalendarEventInstance(50, "Flight to NYC", movedStart, movedStart + 3.hours.inWholeMilliseconds, false, false, false, false),
         )
         val moveResult = h.engine.sync()
         assertEquals(1, moveResult.cancelledCount)
@@ -134,7 +131,7 @@ class CalendarSyncEngineTest {
 
         // User RSVPs NO -> alarm is cancelled and removed
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(50, 1, "Flight to NYC", movedStart, movedStart + 3.hours.inWholeMilliseconds, false, isDeclined = true, isCancelled = false, isRecurring = false),
+            CalendarEventInstance(50, "Flight to NYC", movedStart, movedStart + 3.hours.inWholeMilliseconds, false, isDeclined = true, isCancelled = false, isRecurring = false),
         )
         val declineResult = h.engine.sync()
         assertEquals(1, declineResult.cancelledCount)
@@ -148,7 +145,7 @@ class CalendarSyncEngineTest {
 
         val eventStart = baseNow + 2.hours.inWholeMilliseconds
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(7, 1, "Standup", eventStart, eventStart + 1.hours.inWholeMilliseconds, false, false, false, false),
+            CalendarEventInstance(7, "Standup", eventStart, eventStart + 1.hours.inWholeMilliseconds, false, false, false, false),
         )
         h.engine.sync()
 
@@ -164,7 +161,7 @@ class CalendarSyncEngineTest {
         // Event moves by 30 min -> new occurrenceKey schedules fresh
         val newStart = eventStart + 30.minutes.inWholeMilliseconds
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(7, 1, "Standup", newStart, newStart + 1.hours.inWholeMilliseconds, false, false, false, false),
+            CalendarEventInstance(7, "Standup", newStart, newStart + 1.hours.inWholeMilliseconds, false, false, false, false),
         )
         h.engine.sync()
         assertEquals(1, h.alarmDao.getAll().size)
@@ -180,7 +177,7 @@ class CalendarSyncEngineTest {
         // Event in 20 min, alarm in 10 min, pre-alarm 15 min before alarm (= 5 min ago -> already inside window!)
         val eventStart = baseNow + 20.minutes.inWholeMilliseconds
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(99, 1, "Quick Sync", eventStart, eventStart + 30.minutes.inWholeMilliseconds, false, false, false, false),
+            CalendarEventInstance(99, "Quick Sync", eventStart, eventStart + 30.minutes.inWholeMilliseconds, false, false, false, false),
         )
 
         h.engine.sync()
@@ -198,7 +195,7 @@ class CalendarSyncEngineTest {
         // Event in 20 min, alarm in 10 min, pre-alarm 15 min before alarm (= 5 min ago -> inside window)
         val eventStart = baseNow + 20.minutes.inWholeMilliseconds
         h.calendarRepo.instances = listOf(
-            CalendarEventInstance(100, 1, "Quick Sync", eventStart, eventStart + 30.minutes.inWholeMilliseconds, false, false, false, false),
+            CalendarEventInstance(100, "Quick Sync", eventStart, eventStart + 30.minutes.inWholeMilliseconds, false, false, false, false),
         )
 
         h.engine.sync()
@@ -217,9 +214,7 @@ class CalendarSyncEngineTest {
         val calendarRepo: FakeCalendarRepository,
         val ruleDao: FakeAlarmRuleDao,
         val alarmDao: FakeScheduledAlarmDao,
-        val settingsRepo: FakeSettingsRepository,
         val scheduler: FakeAlarmScheduler,
-        val setNow: (Long) -> Unit,
     )
 
     private class FakeCalendarRepository : CalendarRepository {
@@ -237,10 +232,8 @@ class CalendarSyncEngineTest {
     private class FakeAlarmRuleDao : AlarmRuleDao {
         private val flow = MutableStateFlow<List<AlarmRuleEntity>>(emptyList())
         override fun observeAll(): Flow<List<AlarmRuleEntity>> = flow
-        override suspend fun getAll(): List<AlarmRuleEntity> = flow.value
         override suspend fun getEnabledOrdered(): List<AlarmRuleEntity> =
             flow.value.filter { it.enabled }.sortedWith(compareBy({ it.priority }, { it.id }))
-        override suspend fun getById(id: Long): AlarmRuleEntity? = flow.value.firstOrNull { it.id == id }
         override suspend fun getNextPriority(): Int = (flow.value.maxOfOrNull { it.priority } ?: -1) + 1
         override suspend fun upsert(rule: AlarmRuleEntity): Long {
             val id = if (rule.id == 0L) (flow.value.maxOfOrNull { it.id } ?: 0L) + 1L else rule.id
@@ -254,9 +247,6 @@ class CalendarSyncEngineTest {
         override suspend fun delete(rule: AlarmRuleEntity) {
             flow.value = flow.value.filterNot { it.id == rule.id }
         }
-        override suspend fun deleteById(id: Long) {
-            flow.value = flow.value.filterNot { it.id == id }
-        }
     }
 
     private class FakeScheduledAlarmDao : ScheduledAlarmDao {
@@ -269,16 +259,10 @@ class CalendarSyncEngineTest {
         override suspend fun upsert(alarm: ScheduledAlarmEntity) {
             flow.value = flow.value.filterNot { it.occurrenceKey == alarm.occurrenceKey } + alarm
         }
-        override suspend fun upsertAll(alarms: List<ScheduledAlarmEntity>) {
-            alarms.forEach { upsert(it) }
-        }
         override suspend fun updateStatus(occurrenceKey: String, status: AlarmStatus, snoozeUntilMillis: Long?) {
             flow.value = flow.value.map {
                 if (it.occurrenceKey == occurrenceKey) it.copy(status = status, snoozeUntilMillis = snoozeUntilMillis) else it
             }
-        }
-        override suspend fun deleteByKey(occurrenceKey: String) {
-            flow.value = flow.value.filterNot { it.occurrenceKey == occurrenceKey }
         }
         override suspend fun deleteByKeys(keys: List<String>) {
             val keySet = keys.toSet()

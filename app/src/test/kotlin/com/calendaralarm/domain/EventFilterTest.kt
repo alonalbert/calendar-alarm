@@ -16,7 +16,6 @@ class EventFilterTest {
         isCancelled: Boolean = false,
     ) = CalendarEventInstance(
         eventId = 1L,
-        calendarId = 10L,
         title = title,
         startMillis = 1_000_000L,
         endMillis = 2_000_000L,

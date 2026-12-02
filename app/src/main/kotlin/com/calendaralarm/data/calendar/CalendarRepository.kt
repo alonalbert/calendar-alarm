@@ -22,7 +22,6 @@ import android.provider.CalendarContract.Instances.ALL_DAY
 import android.provider.CalendarContract.Instances.BEGIN
 import android.provider.CalendarContract.Instances.CALENDAR_ID
 import android.provider.CalendarContract.Instances.END
-import android.provider.CalendarContract.Instances.EVENT_LOCATION
 import android.provider.CalendarContract.Instances.ORIGINAL_ID
 import android.provider.CalendarContract.Instances.RDATE
 import android.provider.CalendarContract.Instances.RRULE
@@ -62,7 +61,6 @@ class AndroidCalendarRepository(
             CALENDAR_DISPLAY_NAME,
             ACCOUNT_NAME,
             ACCOUNT_TYPE,
-            Calendars.OWNER_ACCOUNT,
             CALENDAR_COLOR,
             VISIBLE,
         )
@@ -80,7 +78,6 @@ class AndroidCalendarRepository(
                 val nameIdx = cursor.getColumnIndexOrThrow(CALENDAR_DISPLAY_NAME)
                 val accountNameIdx = cursor.getColumnIndexOrThrow(ACCOUNT_NAME)
                 val accountTypeIdx = cursor.getColumnIndexOrThrow(ACCOUNT_TYPE)
-                val ownerIdx = cursor.getColumnIndexOrThrow(Calendars.OWNER_ACCOUNT)
                 val colorIdx = cursor.getColumnIndexOrThrow(CALENDAR_COLOR)
                 val visibleIdx = cursor.getColumnIndexOrThrow(VISIBLE)
 
@@ -91,7 +88,6 @@ class AndroidCalendarRepository(
                             displayName = cursor.getString(nameIdx).orEmpty(),
                             accountName = cursor.getString(accountNameIdx).orEmpty(),
                             accountType = cursor.getString(accountTypeIdx).orEmpty(),
-                            ownerAccount = cursor.getString(ownerIdx).orEmpty(),
                             color = cursor.getInt(colorIdx),
                             isVisible = cursor.getInt(visibleIdx) == 1,
                         ),
@@ -126,7 +122,6 @@ class AndroidCalendarRepository(
 
         val projection = arrayOf(
             Instances.EVENT_ID,
-            CALENDAR_ID,
             TITLE,
             BEGIN,
             END,
@@ -137,7 +132,6 @@ class AndroidCalendarRepository(
             RDATE,
             ORIGINAL_ID,
             Instances.OWNER_ACCOUNT,
-            EVENT_LOCATION,
         )
 
         val placeholders = effectiveCalendarIds.joinToString(",") { "?" }
@@ -156,7 +150,6 @@ class AndroidCalendarRepository(
                 "$BEGIN ASC",
             )?.use { cursor ->
                 val eventIdIdx = cursor.getColumnIndexOrThrow(Instances.EVENT_ID)
-                val calendarIdIdx = cursor.getColumnIndexOrThrow(CALENDAR_ID)
                 val titleIdx = cursor.getColumnIndexOrThrow(TITLE)
                 val beginIdx = cursor.getColumnIndexOrThrow(BEGIN)
                 val endIdx = cursor.getColumnIndexOrThrow(END)
@@ -167,7 +160,6 @@ class AndroidCalendarRepository(
                 val rdateIdx = cursor.getColumnIndexOrThrow(RDATE)
                 val originalIdIdx = cursor.getColumnIndexOrThrow(ORIGINAL_ID)
                 val ownerIdx = cursor.getColumnIndexOrThrow(Instances.OWNER_ACCOUNT)
-                val locationIdx = cursor.getColumnIndexOrThrow(EVENT_LOCATION)
 
                 while (cursor.moveToNext()) {
                     val eventId = cursor.getLong(eventIdIdx)
@@ -194,7 +186,6 @@ class AndroidCalendarRepository(
                     instances.add(
                         CalendarEventInstance(
                             eventId = eventId,
-                            calendarId = cursor.getLong(calendarIdIdx),
                             title = cursor.getString(titleIdx).orEmpty(),
                             startMillis = cursor.getLong(beginIdx),
                             endMillis = cursor.getLong(endIdx),
@@ -202,8 +193,6 @@ class AndroidCalendarRepository(
                             isDeclined = isDeclined,
                             isCancelled = cursor.getInt(statusIdx) == STATUS_CANCELED,
                             isRecurring = !rrule.isNullOrBlank() || !rdate.isNullOrBlank() || !originalId.isNullOrBlank(),
-                            rrule = rrule,
-                            location = cursor.getString(locationIdx),
                         ),
                     )
                 }

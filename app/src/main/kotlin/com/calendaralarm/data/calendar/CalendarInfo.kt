@@ -5,7 +5,6 @@ data class CalendarInfo(
     val displayName: String,
     val accountName: String,
     val accountType: String,
-    val ownerAccount: String,
     val color: Int,
     val isVisible: Boolean,
 ) {

@@ -23,18 +23,14 @@ data class ScheduledAlarmEntity(
     @PrimaryKey
     val occurrenceKey: String,
     val eventId: Long,
-    val calendarId: Long,
     val eventTitle: String,
-    val eventLocation: String?,
     val instanceStartMillis: Long,
     val instanceEndMillis: Long,
     val isRecurring: Boolean,
-    val matchedRuleId: Long,
     val matchedRuleName: String,
     val leadTimeMinutes: Int,
     val alarmTriggerMillis: Long,
     val snoozeUntilMillis: Long? = null,
-    val preAlarmNotificationMinutes: Int,
     val preAlarmTriggerMillis: Long?,
     val ringtoneUri: String?,
     val status: AlarmStatus,
@@ -42,9 +38,6 @@ data class ScheduledAlarmEntity(
 ) {
     val leadTime: Duration
         get() = leadTimeMinutes.minutes
-
-    val preAlarmNotification: Duration
-        get() = preAlarmNotificationMinutes.minutes
 
     val effectiveTriggerMillis: Long
         get() = if (status == SNOOZED && snoozeUntilMillis != null) {

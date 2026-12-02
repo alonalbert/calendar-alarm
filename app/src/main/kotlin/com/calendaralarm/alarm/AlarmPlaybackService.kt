@@ -79,7 +79,6 @@ class AlarmPlaybackService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var crescendoJob: Job? = null
     private var autoSilenceJob: Job? = null
-    private var currentAlarm: ActiveAlarmState? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -109,7 +108,6 @@ class AlarmPlaybackService : Service() {
                     ruleName = ruleName,
                     requestCode = requestCode,
                 )
-                currentAlarm = activeState
                 _activeAlarm.value = activeState
 
                 if (!notifications.canPostNotifications()) {
@@ -326,7 +324,6 @@ class AlarmPlaybackService : Service() {
 
     private fun stopPlaybackAndSelf() {
         stopAudioAndVibration()
-        currentAlarm = null
         _activeAlarm.value = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

@@ -7,7 +7,6 @@ package com.calendaralarm.data.calendar
  */
 data class CalendarEventInstance(
     val eventId: Long,
-    val calendarId: Long,
     val title: String,
     val startMillis: Long,
     val endMillis: Long,
@@ -15,8 +14,6 @@ data class CalendarEventInstance(
     val isDeclined: Boolean,
     val isCancelled: Boolean,
     val isRecurring: Boolean,
-    val rrule: String? = null,
-    val location: String? = null,
 ) {
     val occurrenceKey: String
         get() = "${eventId}_${startMillis}"

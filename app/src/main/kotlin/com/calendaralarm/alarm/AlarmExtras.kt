@@ -12,9 +12,7 @@ object AlarmExtras {
     const val EXTRA_OCCURRENCE_KEY = "extra_occurrence_key"
     const val EXTRA_EVENT_TITLE = "extra_event_title"
     const val EXTRA_EVENT_START_MILLIS = "extra_event_start_millis"
-    const val EXTRA_ALARM_TRIGGER_MILLIS = "extra_alarm_trigger_millis"
     const val EXTRA_RULE_NAME = "extra_rule_name"
     const val EXTRA_RINGTONE_URI = "extra_ringtone_uri"
     const val EXTRA_REQUEST_CODE = "extra_request_code"
-    const val EXTRA_IS_SNOOZE = "extra_is_snooze"
 }

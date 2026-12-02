@@ -49,13 +49,6 @@ class CalendarContentObserver(
         }
     }
 
-    fun unregister() {
-        if (!isRegistered) return
-        handler.removeCallbacks(debouncedSyncRunnable)
-        context.contentResolver.unregisterContentObserver(observer)
-        isRegistered = false
-    }
-
     companion object {
         private const val TAG = "CalendarContentObserver"
         private val DEBOUNCE_DELAY = 1_500.milliseconds

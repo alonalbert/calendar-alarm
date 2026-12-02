@@ -26,18 +26,12 @@ interface ScheduledAlarmDao {
     @Insert(onConflict = REPLACE)
     suspend fun upsert(alarm: ScheduledAlarmEntity)
 
-    @Insert(onConflict = REPLACE)
-    suspend fun upsertAll(alarms: List<ScheduledAlarmEntity>)
-
     @Query("UPDATE scheduled_alarms SET status = :status, snoozeUntilMillis = :snoozeUntilMillis WHERE occurrenceKey = :occurrenceKey")
     suspend fun updateStatus(
         occurrenceKey: String,
         status: AlarmStatus,
         snoozeUntilMillis: Long? = null,
     )
-
-    @Query("DELETE FROM scheduled_alarms WHERE occurrenceKey = :occurrenceKey")
-    suspend fun deleteByKey(occurrenceKey: String)
 
     @Query("DELETE FROM scheduled_alarms WHERE occurrenceKey IN (:keys)")
     suspend fun deleteByKeys(keys: List<String>)
