@@ -71,12 +71,22 @@ class RulesViewModel(
             cachedUpcomingEvents.value = instances
                 .filter { eventFilter.isEligible(it) }
                 .distinctBy { it.title }
-                .take(40)
         }
     }
 
     fun validatePattern(pattern: String, matchType: MatchType): String? =
         ruleMatcher.validatePattern(pattern, matchType)
+
+    fun autocompleteTitles(
+        query: String,
+        matchType: MatchType,
+        caseSensitive: Boolean,
+    ): List<String> = ruleMatcher.autocompleteTitles(
+        titles = cachedUpcomingEvents.value.map { it.title },
+        query = query,
+        matchType = matchType,
+        caseSensitive = caseSensitive,
+    )
 
     fun matchingPreviewTitles(
         pattern: String,

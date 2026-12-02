@@ -32,11 +32,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,7 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType.Companion.Number
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.MatchType
@@ -66,7 +73,9 @@ import com.calendaralarm.ui.theme.AppIcons.MusicNote
 fun RuleEditorSheet(
     initialRule: AlarmRuleEntity?,
     globalSettings: GlobalSettings,
+    previewEventTitles: List<String>,
     validatePattern: (String, MatchType) -> String?,
+    autocompleteTitles: (String, MatchType, Boolean) -> List<String>,
     matchingPreviewTitles: (String, MatchType, Boolean) -> List<String>,
     onDismiss: () -> Unit,
     onSave: (AlarmRuleEntity) -> Unit,
@@ -75,7 +84,12 @@ fun RuleEditorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var name by remember(initialRule) { mutableStateOf(initialRule?.name.orEmpty()) }
-    var pattern by remember(initialRule) { mutableStateOf(initialRule?.pattern.orEmpty()) }
+    var patternField by remember(initialRule) {
+        val initial = initialRule?.pattern.orEmpty()
+        mutableStateOf(TextFieldValue(text = initial, selection = TextRange(initial.length)))
+    }
+    val pattern = patternField.text
+    var autocompleteExpanded by remember(initialRule) { mutableStateOf(false) }
     var matchType by remember(initialRule) { mutableStateOf(initialRule?.matchType ?: CONTAINS) }
     var caseSensitive by remember(initialRule) { mutableStateOf(initialRule?.caseSensitive ?: false) }
 
@@ -118,7 +132,15 @@ fun RuleEditorSheet(
     val patternError = remember(pattern, matchType) {
         if (pattern.isEmpty()) null else validatePattern(pattern, matchType)
     }
-    val previewMatches = remember(pattern, matchType, caseSensitive) {
+    val autocompleteSuggestions = remember(pattern, matchType, caseSensitive, previewEventTitles) {
+        if (pattern.isNotBlank()) {
+            autocompleteTitles(pattern, matchType, caseSensitive)
+        } else {
+            emptyList()
+        }
+    }
+    val showAutocomplete = autocompleteExpanded && autocompleteSuggestions.isNotEmpty()
+    val previewMatches = remember(pattern, matchType, caseSensitive, previewEventTitles) {
         if (patternError == null && pattern.isNotBlank()) {
             matchingPreviewTitles(pattern, matchType, caseSensitive)
         } else {
@@ -144,16 +166,57 @@ fun RuleEditorSheet(
                 style = MaterialTheme.typography.titleLarge,
             )
 
-            OutlinedTextField(
-                value = pattern,
-                onValueChange = { pattern = it },
-                label = { Text("Event title pattern *") },
-                placeholder = { Text("e.g., Standup or ^Flight.*") },
-                isError = patternError != null,
-                supportingText = patternError?.let { err -> { Text(err) } },
-                singleLine = true,
+            ExposedDropdownMenuBox(
+                expanded = showAutocomplete,
+                onExpandedChange = { expanded ->
+                    autocompleteExpanded = expanded && pattern.isNotBlank() && autocompleteSuggestions.isNotEmpty()
+                },
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) {
+                OutlinedTextField(
+                    value = patternField,
+                    onValueChange = { newValue ->
+                        val textChanged = newValue.text != patternField.text
+                        patternField = newValue
+                        if (textChanged) {
+                            autocompleteExpanded = newValue.text.isNotBlank()
+                        }
+                    },
+                    label = { Text("Event title pattern *") },
+                    placeholder = { Text("e.g., Standup or ^Flight.*") },
+                    isError = patternError != null,
+                    supportingText = patternError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    modifier = Modifier
+                        .menuAnchor(MenuAnchorType.PrimaryEditable)
+                        .fillMaxWidth(),
+                )
+
+                ExposedDropdownMenu(
+                    expanded = showAutocomplete,
+                    onDismissRequest = { autocompleteExpanded = false },
+                ) {
+                    autocompleteSuggestions.forEach { title ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = title,
+                                    maxLines = 1,
+                                    overflow = Ellipsis,
+                                )
+                            },
+                            onClick = {
+                                patternField = TextFieldValue(
+                                    text = title,
+                                    selection = TextRange(title.length),
+                                )
+                                autocompleteExpanded = false
+                            },
+                            contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                        )
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = name,
