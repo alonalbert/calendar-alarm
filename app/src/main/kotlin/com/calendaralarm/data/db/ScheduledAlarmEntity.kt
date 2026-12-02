@@ -6,6 +6,8 @@ import com.calendaralarm.data.db.AlarmStatus.PRE_ALARM_SHOWN
 import com.calendaralarm.data.db.AlarmStatus.RINGING
 import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
 import com.calendaralarm.data.db.AlarmStatus.SNOOZED
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 enum class AlarmStatus {
     SCHEDULED,
@@ -38,6 +40,12 @@ data class ScheduledAlarmEntity(
     val status: AlarmStatus,
     val requestCode: Int,
 ) {
+    val leadTime: Duration
+        get() = leadTimeMinutes.minutes
+
+    val preAlarmNotification: Duration
+        get() = preAlarmNotificationMinutes.minutes
+
     val effectiveTriggerMillis: Long
         get() = if (status == SNOOZED && snoozeUntilMillis != null) {
             snoozeUntilMillis

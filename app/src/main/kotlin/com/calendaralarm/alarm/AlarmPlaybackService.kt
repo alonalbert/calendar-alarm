@@ -51,6 +51,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 data class ActiveAlarmState(
     val occurrenceKey: String,
@@ -155,8 +157,9 @@ class AlarmPlaybackService : Service() {
 
             autoSilenceJob?.cancel()
             autoSilenceJob = launch {
-                delay(settings.autoSilenceMinutes.coerceAtLeast(1) * 60_000L)
-                Log.i(TAG, "Auto-silencing alarm ${alarmState.occurrenceKey} after ${settings.autoSilenceMinutes} min")
+                val autoSilence = settings.autoSilenceDuration.coerceAtLeast(1.minutes)
+                delay(autoSilence)
+                Log.i(TAG, "Auto-silencing alarm ${alarmState.occurrenceKey} after $autoSilence")
                 scheduledAlarmDao.updateStatus(alarmState.occurrenceKey, DISMISSED)
                 notifications.showMissedAlarmNotification(
                     eventTitle = alarmState.eventTitle,
@@ -210,7 +213,7 @@ class AlarmPlaybackService : Service() {
         crescendoJob = serviceScope.launch {
             val steps = 30
             for (step in 1..steps) {
-                delay(1_000L)
+                delay(1.seconds)
                 val volume = (0.08f + (0.92f * step / steps)).coerceAtMost(1.0f)
                 try {
                     if (player.isPlaying) {
@@ -288,7 +291,7 @@ class AlarmPlaybackService : Service() {
             "CalendarAlarm:AlarmPlaybackWakeLock",
         ).apply {
             setReferenceCounted(false)
-            acquire(15 * 60_000L)
+            acquire(15.minutes.inWholeMilliseconds)
         }
     }
 

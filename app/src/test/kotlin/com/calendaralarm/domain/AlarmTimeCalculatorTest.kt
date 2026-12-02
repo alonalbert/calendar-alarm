@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 class AlarmTimeCalculatorTest {
 
@@ -15,12 +17,12 @@ class AlarmTimeCalculatorTest {
         val eventStart = 10_000_000L
         val times = calculator.compute(
             eventStartMillis = eventStart,
-            leadTimeMinutes = 10,
-            preAlarmNotificationMinutes = 15,
+            leadTime = 10.minutes,
+            preAlarmNotification = 15.minutes,
         )
 
-        assertEquals(eventStart - 10 * 60_000L, times.alarmTriggerMillis)
-        assertEquals(eventStart - 25 * 60_000L, times.preAlarmTriggerMillis)
+        assertEquals(eventStart - 10.minutes.inWholeMilliseconds, times.alarmTriggerMillis)
+        assertEquals(eventStart - 25.minutes.inWholeMilliseconds, times.preAlarmTriggerMillis)
     }
 
     @Test
@@ -28,30 +30,30 @@ class AlarmTimeCalculatorTest {
         val eventStart = 10_000_000L
         val times = calculator.compute(
             eventStartMillis = eventStart,
-            leadTimeMinutes = 5,
-            preAlarmNotificationMinutes = 0,
+            leadTime = 5.minutes,
+            preAlarmNotification = Duration.ZERO,
         )
 
-        assertEquals(eventStart - 5 * 60_000L, times.alarmTriggerMillis)
+        assertEquals(eventStart - 5.minutes.inWholeMilliseconds, times.alarmTriggerMillis)
         assertNull(times.preAlarmTriggerMillis)
     }
 
     @Test
     fun detectsImmediatePreAlarmWindow() {
         val alarmTrigger = 20_000_000L
-        val preAlarmTrigger = alarmTrigger - 15 * 60_000L
+        val preAlarmTrigger = alarmTrigger - 15.minutes.inWholeMilliseconds
 
         assertFalse(calculator.shouldShowPreAlarmImmediately(preAlarmTrigger - 1, alarmTrigger, preAlarmTrigger))
         assertTrue(calculator.shouldShowPreAlarmImmediately(preAlarmTrigger, alarmTrigger, preAlarmTrigger))
-        assertTrue(calculator.shouldShowPreAlarmImmediately(alarmTrigger - 60_000L, alarmTrigger, preAlarmTrigger))
+        assertTrue(calculator.shouldShowPreAlarmImmediately(alarmTrigger - 1.minutes.inWholeMilliseconds, alarmTrigger, preAlarmTrigger))
         assertFalse(calculator.shouldShowPreAlarmImmediately(alarmTrigger, alarmTrigger, preAlarmTrigger))
-        assertFalse(calculator.shouldShowPreAlarmImmediately(alarmTrigger - 60_000L, alarmTrigger, null))
+        assertFalse(calculator.shouldShowPreAlarmImmediately(alarmTrigger - 1.minutes.inWholeMilliseconds, alarmTrigger, null))
     }
 
     @Test
     fun computesSnoozeTriggerAndStablePositiveRequestCodes() {
         val now = 5_000_000L
-        assertEquals(now + 5 * 60_000L, calculator.computeSnoozeTrigger(now, 5))
+        assertEquals(now + 5.minutes.inWholeMilliseconds, calculator.computeSnoozeTrigger(now, 5.minutes))
 
         val codeA = calculator.requestCodeFor("42_1700000000000")
         val codeB = calculator.requestCodeFor("42_1700000000000")

@@ -87,6 +87,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calendaralarm.ui.theme.AppIcons.MusicNote
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
 private data class NumberDialogSpec(
     val title: String,
@@ -196,34 +199,34 @@ fun SettingsScreen(
                 SettingsSectionCard(title = "Global Alarm Defaults") {
                     SettingsRow(
                         title = "Default reminder time",
-                        subtitle = "${settings.defaultLeadTimeMinutes} minutes before event start",
+                        subtitle = "${settings.defaultLeadTime.inWholeMinutes} minutes before event start",
                         onClick = {
                             numberDialog = NumberDialogSpec(
                                 title = "Default Reminder Time",
                                 label = "Minutes before event start",
-                                currentValue = settings.defaultLeadTimeMinutes,
+                                currentValue = settings.defaultLeadTime.inWholeMinutes.toInt(),
                                 minValue = 0,
                                 maxValue = 1440,
-                                onConfirm = viewModel::updateDefaultLeadTime,
+                                onConfirm = { viewModel.updateDefaultLeadTime(it.minutes) },
                             )
                         },
                     )
                     HorizontalDivider()
                     SettingsRow(
                         title = "Default pre-alarm notification",
-                        subtitle = if (settings.defaultPreAlarmNotificationMinutes == 0) {
+                        subtitle = if (settings.defaultPreAlarmNotification == Duration.ZERO) {
                             "Disabled (overridable per rule)"
                         } else {
-                            "${settings.defaultPreAlarmNotificationMinutes} minutes before alarm fires"
+                            "${settings.defaultPreAlarmNotification.inWholeMinutes} minutes before alarm fires"
                         },
                         onClick = {
                             numberDialog = NumberDialogSpec(
                                 title = "Pre-Alarm Notification",
                                 label = "Minutes before alarm (0 = off)",
-                                currentValue = settings.defaultPreAlarmNotificationMinutes,
+                                currentValue = settings.defaultPreAlarmNotification.inWholeMinutes.toInt(),
                                 minValue = 0,
                                 maxValue = 1440,
-                                onConfirm = viewModel::updateDefaultPreAlarmNotificationMinutes,
+                                onConfirm = { viewModel.updateDefaultPreAlarmNotification(it.minutes) },
                             )
                         },
                     )
@@ -269,30 +272,30 @@ fun SettingsScreen(
                 SettingsSectionCard(title = "Alarm Behavior") {
                     SettingsRow(
                         title = "Snooze length",
-                        subtitle = "${settings.snoozeMinutes} minutes",
+                        subtitle = "${settings.snoozeDuration.inWholeMinutes} minutes",
                         onClick = {
                             numberDialog = NumberDialogSpec(
                                 title = "Snooze Length",
                                 label = "Minutes",
-                                currentValue = settings.snoozeMinutes,
+                                currentValue = settings.snoozeDuration.inWholeMinutes.toInt(),
                                 minValue = 1,
                                 maxValue = 60,
-                                onConfirm = viewModel::updateSnoozeMinutes,
+                                onConfirm = { viewModel.updateSnoozeDuration(it.minutes) },
                             )
                         },
                     )
                     HorizontalDivider()
                     SettingsRow(
                         title = "Silence after",
-                        subtitle = "${settings.autoSilenceMinutes} minutes",
+                        subtitle = "${settings.autoSilenceDuration.inWholeMinutes} minutes",
                         onClick = {
                             numberDialog = NumberDialogSpec(
                                 title = "Auto-Silence After",
                                 label = "Minutes",
-                                currentValue = settings.autoSilenceMinutes,
+                                currentValue = settings.autoSilenceDuration.inWholeMinutes.toInt(),
                                 minValue = 1,
                                 maxValue = 60,
-                                onConfirm = viewModel::updateAutoSilenceMinutes,
+                                onConfirm = { viewModel.updateAutoSilenceDuration(it.minutes) },
                             )
                         },
                     )
@@ -313,15 +316,15 @@ fun SettingsScreen(
                     HorizontalDivider()
                     SettingsRow(
                         title = "Sync lookahead window",
-                        subtitle = "Next ${settings.lookaheadDays} days (recurring events mirror their RRULE)",
+                        subtitle = "Next ${settings.lookaheadWindow.inWholeDays} days (recurring events mirror their RRULE)",
                         onClick = {
                             numberDialog = NumberDialogSpec(
                                 title = "Lookahead Window",
                                 label = "Days ahead to schedule",
-                                currentValue = settings.lookaheadDays,
+                                currentValue = settings.lookaheadWindow.inWholeDays.toInt(),
                                 minValue = 1,
                                 maxValue = 60,
-                                onConfirm = viewModel::updateLookaheadDays,
+                                onConfirm = { viewModel.updateLookaheadWindow(it.days) },
                             )
                         },
                     )

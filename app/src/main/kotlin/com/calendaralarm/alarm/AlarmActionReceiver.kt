@@ -73,7 +73,7 @@ class AlarmActionReceiver : BroadcastReceiver(), KoinComponent {
                         val settings = settingsRepository.getSettings()
                         val snoozeUntil = timeCalculator.computeSnoozeTrigger(
                             nowMillis = clock.nowMillis(),
-                            snoozeMinutes = settings.snoozeMinutes,
+                            snoozeDuration = settings.snoozeDuration,
                         )
                         if (alarm != null) {
                             alarmScheduler.scheduleSnoozeAlarm(alarm, snoozeUntil)

@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.CalendarContract.CONTENT_URI
 import android.util.Log
 import com.calendaralarm.worker.CalendarSyncScheduler
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * In-process ContentObserver registered while the app process is alive to trigger immediate
@@ -30,7 +31,7 @@ class CalendarContentObserver(
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             handler.removeCallbacks(debouncedSyncRunnable)
-            handler.postDelayed(debouncedSyncRunnable, DEBOUNCE_MILLIS)
+            handler.postDelayed(debouncedSyncRunnable, DEBOUNCE_DELAY.inWholeMilliseconds)
         }
     }
 
@@ -57,6 +58,6 @@ class CalendarContentObserver(
 
     companion object {
         private const val TAG = "CalendarContentObserver"
-        private const val DEBOUNCE_MILLIS = 1_500L
+        private val DEBOUNCE_DELAY = 1_500.milliseconds
     }
 }

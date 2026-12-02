@@ -9,7 +9,6 @@ import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.MatchType
 import com.calendaralarm.data.settings.GlobalSettings
 import com.calendaralarm.data.settings.SettingsRepository
-import com.calendaralarm.domain.AlarmTimeCalculator.Companion.MILLIS_PER_DAY
 import com.calendaralarm.domain.CalendarSyncEngine
 import com.calendaralarm.domain.Clock
 import com.calendaralarm.domain.EventFilter
@@ -20,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 data class RulesUiState(
     val rules: List<AlarmRuleEntity> = emptyList(),
@@ -51,7 +51,7 @@ class RulesViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
+        started = SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
         initialValue = RulesUiState(),
     )
 
@@ -65,7 +65,7 @@ class RulesViewModel(
             val settings = settingsRepository.getSettings()
             val instances = calendarRepository.getEventInstances(
                 startMillis = now,
-                endMillis = now + settings.lookaheadDays * MILLIS_PER_DAY,
+                endMillis = now + settings.lookaheadWindow.inWholeMilliseconds,
                 calendarIds = settings.selectedCalendarIds,
             )
             cachedUpcomingEvents.value = instances

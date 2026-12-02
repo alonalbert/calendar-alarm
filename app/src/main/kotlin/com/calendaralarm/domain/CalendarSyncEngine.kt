@@ -12,8 +12,8 @@ import com.calendaralarm.data.db.AlarmStatus.SNOOZED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.data.settings.SettingsRepository
-import com.calendaralarm.domain.AlarmTimeCalculator.Companion.MILLIS_PER_DAY
-import com.calendaralarm.domain.AlarmTimeCalculator.Companion.MILLIS_PER_MINUTE
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
 data class SyncResult(
     val evaluatedInstances: Int,
@@ -53,9 +53,9 @@ class CalendarSyncEngine(
             return SyncResult(0, 0, 0, 0)
         }
 
-        val lookaheadEnd = now + settings.lookaheadDays * MILLIS_PER_DAY
+        val lookaheadEnd = now + settings.lookaheadWindow.inWholeMilliseconds
         // Query slightly behind now so events whose start hasn't passed yet (or whose alarm is right now) are seen
-        val queryStart = now - MILLIS_PER_MINUTE
+        val queryStart = now - 1.minutes.inWholeMilliseconds
         val instances = calendarRepository.getEventInstances(
             startMillis = queryStart,
             endMillis = lookaheadEnd,
@@ -70,8 +70,8 @@ class CalendarSyncEngine(
 
             val times = timeCalculator.compute(
                 eventStartMillis = instance.startMillis,
-                leadTimeMinutes = resolved.leadTimeMinutes,
-                preAlarmNotificationMinutes = resolved.preAlarmNotificationMinutes,
+                leadTime = resolved.leadTime,
+                preAlarmNotification = resolved.preAlarmNotification,
             )
 
             val existing = existingByKey[instance.occurrenceKey]
@@ -110,10 +110,10 @@ class CalendarSyncEngine(
                 isRecurring = instance.isRecurring,
                 matchedRuleId = resolved.rule.id,
                 matchedRuleName = resolved.rule.displayTitle,
-                leadTimeMinutes = resolved.leadTimeMinutes,
+                leadTimeMinutes = resolved.leadTime.inWholeMinutes.toInt(),
                 alarmTriggerMillis = times.alarmTriggerMillis,
                 snoozeUntilMillis = if (preservedStatus == SNOOZED) existing?.snoozeUntilMillis else null,
-                preAlarmNotificationMinutes = resolved.preAlarmNotificationMinutes,
+                preAlarmNotificationMinutes = resolved.preAlarmNotification.inWholeMinutes.toInt(),
                 preAlarmTriggerMillis = times.preAlarmTriggerMillis,
                 ringtoneUri = resolved.ringtoneUri,
                 status = preservedStatus,
@@ -218,7 +218,7 @@ class CalendarSyncEngine(
         }
 
         // 3. Prune old historical records (> 24h past end time)
-        scheduledAlarmDao.pruneOlderThan(now - MILLIS_PER_DAY)
+        scheduledAlarmDao.pruneOlderThan(now - 1.days.inWholeMilliseconds)
 
         return SyncResult(
             evaluatedInstances = instances.size,

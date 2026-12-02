@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 data class SettingsUiState(
     val settings: GlobalSettings = GlobalSettings(),
@@ -41,7 +43,7 @@ class SettingsViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
+        started = SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
         initialValue = SettingsUiState(hasCalendarPermission = calendarRepository.hasCalendarPermission()),
     )
 
@@ -53,9 +55,9 @@ class SettingsViewModel(
         }
     }
 
-    fun updateDefaultLeadTime(minutes: Int) {
+    fun updateDefaultLeadTime(duration: Duration) {
         viewModelScope.launch {
-            settingsRepository.updateDefaultLeadTime(minutes)
+            settingsRepository.updateDefaultLeadTime(duration)
             syncEngine.sync()
         }
     }
@@ -67,22 +69,22 @@ class SettingsViewModel(
         }
     }
 
-    fun updateDefaultPreAlarmNotificationMinutes(minutes: Int) {
+    fun updateDefaultPreAlarmNotification(duration: Duration) {
         viewModelScope.launch {
-            settingsRepository.updateDefaultPreAlarmNotificationMinutes(minutes)
+            settingsRepository.updateDefaultPreAlarmNotification(duration)
             syncEngine.sync()
         }
     }
 
-    fun updateSnoozeMinutes(minutes: Int) {
+    fun updateSnoozeDuration(duration: Duration) {
         viewModelScope.launch {
-            settingsRepository.updateSnoozeMinutes(minutes)
+            settingsRepository.updateSnoozeDuration(duration)
         }
     }
 
-    fun updateAutoSilenceMinutes(minutes: Int) {
+    fun updateAutoSilenceDuration(duration: Duration) {
         viewModelScope.launch {
-            settingsRepository.updateAutoSilenceMinutes(minutes)
+            settingsRepository.updateAutoSilenceDuration(duration)
         }
     }
 
@@ -98,9 +100,9 @@ class SettingsViewModel(
         }
     }
 
-    fun updateLookaheadDays(days: Int) {
+    fun updateLookaheadWindow(duration: Duration) {
         viewModelScope.launch {
-            settingsRepository.updateLookaheadDays(days)
+            settingsRepository.updateLookaheadWindow(duration)
             syncEngine.sync()
         }
     }

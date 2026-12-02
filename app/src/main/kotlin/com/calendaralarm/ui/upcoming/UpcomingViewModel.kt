@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 data class UpcomingUiState(
     val alarms: List<ScheduledAlarmEntity> = emptyList(),
@@ -44,7 +46,7 @@ class UpcomingViewModel(
     private val lastSyncMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<UpcomingUiState> = combine(
-        scheduledAlarmDao.observeUpcoming(clock.nowMillis() - 60_000L),
+        scheduledAlarmDao.observeUpcoming(clock.nowMillis() - 1.minutes.inWholeMilliseconds),
         alarmRuleDao.observeAll(),
         isSyncing,
         permissionTick,
@@ -61,7 +63,7 @@ class UpcomingViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
+        started = SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
         initialValue = UpcomingUiState(
             hasCalendarPermission = calendarRepository.hasCalendarPermission(),
             hasNotificationPermission = alarmNotifications.canPostNotifications(),

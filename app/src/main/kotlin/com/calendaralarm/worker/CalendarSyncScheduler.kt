@@ -10,8 +10,9 @@ import androidx.work.ExistingWorkPolicy.REPLACE
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit.MINUTES
-import java.util.concurrent.TimeUnit.SECONDS
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 interface CalendarSyncScheduler {
     fun enqueueImmediateSync()
@@ -43,8 +44,8 @@ class WorkManagerCalendarSyncScheduler(
             .addContentUriTrigger(CalendarContract.CONTENT_URI, true)
             .addContentUriTrigger(Events.CONTENT_URI, true)
             .addContentUriTrigger(Instances.CONTENT_URI, true)
-            .setTriggerContentUpdateDelay(2, SECONDS)
-            .setTriggerContentMaxDelay(10, SECONDS)
+            .setTriggerContentUpdateDelay(2.seconds.toJavaDuration())
+            .setTriggerContentMaxDelay(10.seconds.toJavaDuration())
             .build()
 
         val request = OneTimeWorkRequestBuilder<CalendarSyncWorker>()
@@ -63,8 +64,7 @@ class WorkManagerCalendarSyncScheduler(
         scheduleContentUriObserver()
 
         val periodicRequest = PeriodicWorkRequestBuilder<CalendarSyncWorker>(
-            30,
-            MINUTES,
+            30.minutes.toJavaDuration(),
         )
             .addTag(TAG_PERIODIC_SYNC)
             .build()
