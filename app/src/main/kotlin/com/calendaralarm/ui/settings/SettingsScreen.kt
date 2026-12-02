@@ -1,6 +1,7 @@
 package com.calendaralarm.ui.settings
 
 import android.Manifest.permission.POST_NOTIFICATIONS
+import android.annotation.SuppressLint
 import android.app.Activity.RESULT_OK
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -90,6 +91,7 @@ import com.calendaralarm.ui.theme.AppIcons.MusicNote
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import androidx.core.net.toUri
 
 private data class NumberDialogSpec(
     val title: String,
@@ -240,7 +242,7 @@ fun SettingsScreen(
                                     putExtra(EXTRA_RINGTONE_SHOW_DEFAULT, true)
                                     putExtra(EXTRA_RINGTONE_SHOW_SILENT, false)
                                     putExtra(EXTRA_RINGTONE_TITLE, "Default Alarm Ringtone")
-                                    val current = settings.defaultRingtoneUri?.let { Uri.parse(it) }
+                                    val current = settings.defaultRingtoneUri?.toUri()
                                         ?: RingtoneManager.getDefaultUri(TYPE_ALARM)
                                     putExtra(EXTRA_RINGTONE_EXISTING_URI, current)
                                 }
@@ -437,7 +439,7 @@ fun SettingsScreen(
                         onAction = {
                             if (SDK_INT >= S) {
                                 val intent = Intent(ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                    data = Uri.parse("package:${context.packageName}")
+                                    data = "package:${context.packageName}".toUri()
                                 }
                                 context.startActivity(intent)
                             }
@@ -451,7 +453,7 @@ fun SettingsScreen(
                             actionLabel = "Settings",
                             onAction = {
                                 val intent = Intent(ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                                    data = Uri.parse("package:${context.packageName}")
+                                    data = "package:${context.packageName}".toUri()
                                 }
                                 context.startActivity(intent)
                             },
@@ -463,8 +465,9 @@ fun SettingsScreen(
                         granted = ignoringBatteryOpt,
                         actionLabel = "Allow",
                         onAction = {
+                            @SuppressLint("BatteryLife")
                             val intent = Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                data = Uri.parse("package:${context.packageName}")
+                                data = "package:${context.packageName}".toUri()
                             }
                             context.startActivity(intent)
                         },

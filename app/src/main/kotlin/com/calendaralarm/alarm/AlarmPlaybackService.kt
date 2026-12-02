@@ -14,7 +14,6 @@ import android.media.RingtoneManager
 import android.media.RingtoneManager.TYPE_ALARM
 import android.media.RingtoneManager.TYPE_NOTIFICATION
 import android.media.RingtoneManager.TYPE_RINGTONE
-import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.Q
 import android.os.Build.VERSION_CODES.S
@@ -28,6 +27,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import androidx.core.net.toUri
 import com.calendaralarm.alarm.AlarmExtras.ACTION_START_PLAYBACK
 import com.calendaralarm.alarm.AlarmExtras.ACTION_STOP_PLAYBACK
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
@@ -40,6 +40,8 @@ import com.calendaralarm.alarm.AlarmNotifications.Companion.FOREGROUND_RINGING_N
 import com.calendaralarm.data.db.AlarmStatus.DISMISSED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.settings.SettingsRepository
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,8 +53,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 data class ActiveAlarmState(
     val occurrenceKey: String,
@@ -172,7 +172,7 @@ class AlarmPlaybackService : Service() {
     }
 
     private fun startMediaPlayer(ringtoneUriString: String?, gradualVolume: Boolean) {
-        val primaryUri = ringtoneUriString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+        val primaryUri = ringtoneUriString?.takeIf { it.isNotBlank() }?.toUri()
         val fallbackUri = RingtoneManager.getDefaultUri(TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(TYPE_NOTIFICATION)
             ?: RingtoneManager.getDefaultUri(TYPE_RINGTONE)

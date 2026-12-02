@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType.Companion.Number
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.MatchType
 import com.calendaralarm.data.db.MatchType.CONTAINS
@@ -376,7 +377,7 @@ fun RuleEditorSheet(
                                 putExtra(EXTRA_RINGTONE_SHOW_DEFAULT, true)
                                 putExtra(EXTRA_RINGTONE_SHOW_SILENT, false)
                                 putExtra(EXTRA_RINGTONE_TITLE, "Select Alarm Ringtone")
-                                val current = ringtoneUri?.let { Uri.parse(it) }
+                              val current = ringtoneUri?.toUri()
                                     ?: RingtoneManager.getDefaultUri(TYPE_ALARM)
                                 putExtra(EXTRA_RINGTONE_EXISTING_URI, current)
                             }

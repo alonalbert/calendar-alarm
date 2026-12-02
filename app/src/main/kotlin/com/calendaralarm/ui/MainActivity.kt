@@ -5,7 +5,6 @@ import android.Manifest.permission.READ_CALENDAR
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.S
 import android.os.Build.VERSION_CODES.TIRAMISU
@@ -54,6 +53,7 @@ import com.calendaralarm.ui.upcoming.UpcomingViewModel
 import com.calendaralarm.worker.CalendarSyncScheduler
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
+import androidx.core.net.toUri
 
 private enum class TopDestination(
     val route: String,
@@ -172,7 +172,7 @@ private fun CalendarAlarmRoot(
     val openExactAlarmSettings = {
         if (SDK_INT >= S) {
             val intent = Intent(ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                data = Uri.parse("package:${context.packageName}")
+                data = "package:${context.packageName}".toUri()
             }
             context.startActivity(intent)
         }
