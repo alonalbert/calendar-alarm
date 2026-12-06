@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType.Companion.LongPress
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -87,18 +88,21 @@ fun SlideAlarmControl(
         label = "pulseAlpha",
     )
 
-    BoxWithConstraints(
+    val thumbSizePx = with(density) { thumbSizeDp.toPx() }
+    val trackPaddingPx = with(density) { trackPaddingDp.toPx() }
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(trackHeightDp)
+            .onSizeChanged { trackWidthPx = it.width }
             .clip(RoundedCornerShape(44.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = "Slide left to snooze, slide right to dismiss" },
         contentAlignment = Center,
     ) {
-        val maxOffsetPx = with(density) {
-            ((maxWidth - thumbSizeDp - trackPaddingDp * 2) / 2f).toPx().coerceAtLeast(1f)
-        }
+        val maxOffsetPx = ((trackWidthPx - thumbSizePx - trackPaddingPx * 2f) / 2f).coerceAtLeast(1f)
         val triggerThresholdPx = maxOffsetPx * 0.68f
 
         var rawOffsetPx by remember { mutableFloatStateOf(0f) }
