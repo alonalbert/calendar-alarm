@@ -14,6 +14,8 @@ data class CalendarEventInstance(
     val isDeclined: Boolean,
     val isCancelled: Boolean,
     val isRecurring: Boolean,
+    val description: String = "",
+    val isOwnedByUser: Boolean = false,
 ) {
     val occurrenceKey: String
         get() = "${eventId}_${startMillis}"
