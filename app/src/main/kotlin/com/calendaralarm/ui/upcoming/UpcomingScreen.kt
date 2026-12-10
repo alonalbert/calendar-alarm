@@ -1,7 +1,17 @@
 package com.calendaralarm.ui.upcoming
 
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.Intent.ACTION_VIEW
+import android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME
+import android.provider.CalendarContract.EXTRA_EVENT_END_TIME
+import android.provider.CalendarContract.Events
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.widget.Toast
+import android.widget.Toast.LENGTH_SHORT
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import androidx.compose.foundation.layout.Box
@@ -315,6 +325,7 @@ private fun UpcomingAlarmCard(
     }
 
     Card(
+        onClick = { openCalendarEvent(context, alarm) },
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isEnabled) 1f else 0.6f),
@@ -557,5 +568,19 @@ private fun formatRelativeDate(timeMillis: Long): String {
         DateUtils.isToday(timeMillis) -> "Today"
         DateUtils.isToday(timeMillis - 1.days.inWholeMilliseconds) -> "Tomorrow"
         else -> SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(timeMillis))
+    }
+}
+
+private fun openCalendarEvent(context: Context, alarm: ScheduledAlarmEntity) {
+    val eventUri = ContentUris.withAppendedId(Events.CONTENT_URI, alarm.eventId)
+    val intent = Intent(ACTION_VIEW).apply {
+        data = eventUri
+        putExtra(EXTRA_EVENT_BEGIN_TIME, alarm.instanceStartMillis)
+        putExtra(EXTRA_EVENT_END_TIME, alarm.instanceEndMillis)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No calendar app found", LENGTH_SHORT).show()
     }
 }
