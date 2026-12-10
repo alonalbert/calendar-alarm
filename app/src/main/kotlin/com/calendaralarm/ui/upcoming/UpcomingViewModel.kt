@@ -7,18 +7,21 @@ import com.calendaralarm.alarm.AlarmScheduler
 import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.AlarmRuleDao
 import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
+import com.calendaralarm.data.db.AlarmStatus.DISMISSED
 import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.domain.CalendarSyncEngine
 import com.calendaralarm.domain.Clock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 data class UpcomingUiState(
@@ -44,16 +47,25 @@ class UpcomingViewModel(
     private val isSyncing = MutableStateFlow(false)
     private val permissionTick = MutableStateFlow(0)
     private val lastSyncMessage = MutableStateFlow<String?>(null)
+    private val refreshTick = merge(
+        permissionTick,
+        flow {
+            while (true) {
+                delay(30.seconds)
+                emit(0)
+            }
+        },
+    )
 
     val uiState: StateFlow<UpcomingUiState> = combine(
-        scheduledAlarmDao.observeUpcoming(clock.nowMillis() - 1.minutes.inWholeMilliseconds),
+        scheduledAlarmDao.observeUpcoming(clock.nowMillis()),
         alarmRuleDao.observeAll(),
         isSyncing,
-        permissionTick,
+        refreshTick,
         lastSyncMessage,
     ) { alarms, rules, syncing, _, message ->
         UpcomingUiState(
-            alarms = alarms,
+            alarms = filterAndSortUpcomingAlarms(alarms, nowMillis = clock.nowMillis()),
             ruleCount = rules.size,
             hasCalendarPermission = calendarRepository.hasCalendarPermission(),
             hasNotificationPermission = alarmNotifications.canPostNotifications(),
@@ -116,5 +128,20 @@ class UpcomingViewModel(
                 )
             }
         }
+    }
+
+    companion object {
+        internal val ALARM_ACTIVATION_COMPARATOR: Comparator<ScheduledAlarmEntity> = compareBy(
+            { it.effectiveTriggerMillis },
+            { it.instanceStartMillis },
+            { it.occurrenceKey },
+        )
+
+        internal fun filterAndSortUpcomingAlarms(
+            alarms: List<ScheduledAlarmEntity>,
+            nowMillis: Long,
+        ): List<ScheduledAlarmEntity> = alarms
+            .filter { it.status != DISMISSED && it.effectiveTriggerMillis > nowMillis }
+            .sortedWith(ALARM_ACTIVATION_COMPARATOR)
     }
 }

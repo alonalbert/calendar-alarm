@@ -11,8 +11,20 @@ interface ScheduledAlarmDao {
     @Query(
         """
         SELECT * FROM scheduled_alarms
-        WHERE instanceEndMillis >= :nowMillis OR status IN ('RINGING', 'SNOOZED')
-        ORDER BY alarmTriggerMillis ASC
+        WHERE status != 'DISMISSED'
+            AND (
+                CASE
+                    WHEN status = 'SNOOZED' AND snoozeUntilMillis IS NOT NULL THEN snoozeUntilMillis
+                    ELSE alarmTriggerMillis
+                END
+            ) > :nowMillis
+        ORDER BY
+            CASE
+                WHEN status = 'SNOOZED' AND snoozeUntilMillis IS NOT NULL THEN snoozeUntilMillis
+                ELSE alarmTriggerMillis
+            END ASC,
+            instanceStartMillis ASC,
+            occurrenceKey ASC
         """,
     )
     fun observeUpcoming(nowMillis: Long): Flow<List<ScheduledAlarmEntity>>
