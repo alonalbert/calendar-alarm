@@ -4,6 +4,8 @@ import androidx.room.Room
 import com.calendaralarm.alarm.AlarmNotifications
 import com.calendaralarm.alarm.AlarmScheduler
 import com.calendaralarm.alarm.AndroidAlarmScheduler
+import com.calendaralarm.alarm.AndroidRingtoneResolver
+import com.calendaralarm.alarm.RingtoneResolver
 import com.calendaralarm.data.calendar.AndroidCalendarRepository
 import com.calendaralarm.data.calendar.CalendarContentObserver
 import com.calendaralarm.data.calendar.CalendarRepository
@@ -15,6 +17,7 @@ import com.calendaralarm.data.settings.SettingsRepository
 import com.calendaralarm.domain.AlarmTimeCalculator
 import com.calendaralarm.domain.CalendarSyncEngine
 import com.calendaralarm.domain.Clock
+import com.calendaralarm.domain.DescriptionAlarmParser
 import com.calendaralarm.domain.EventFilter
 import com.calendaralarm.domain.RuleMatcher
 import com.calendaralarm.ui.rules.RulesViewModel
@@ -51,6 +54,7 @@ val domainModule = module {
     single<Clock> { Clock.system }
     singleOf(::EventFilter)
     singleOf(::RuleMatcher)
+    singleOf(::DescriptionAlarmParser)
     singleOf(::AlarmTimeCalculator)
     singleOf(::CalendarSyncEngine)
 }
@@ -58,6 +62,7 @@ val domainModule = module {
 val alarmModule = module {
     single { AlarmNotifications(androidContext()) }
     singleOf(::AndroidAlarmScheduler) bind AlarmScheduler::class
+    singleOf(::AndroidRingtoneResolver) bind RingtoneResolver::class
 }
 
 val workerModule = module {

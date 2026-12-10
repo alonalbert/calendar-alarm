@@ -4,6 +4,7 @@ An Android app written 100% in Kotlin that monitors Google Calendar on the devic
 
 ## Key Features
 - **Rule-based event title matching**: Supports `Contains`, `Regex`, `Starts with`, and `Exact match` with priority ordering (top-most matching rule wins) and live preview of matching upcoming events.
+- **Event description `Alarm` directives**: For events owned by you, adding a line starting with `Alarm` (case-insensitive) in the description creates an alarm using global defaults and overrides any matching title rule. Optional inline overrides are supported, e.g. `Alarm 5m Notification 1h Ringtone Blue Moon` (`lead`/`before`, `notification`/`notify`/`notif`/`pre` with duration or `off`/`none`, `ringtone`/`tone`/`sound`).
 - **Per-rule overrides & global defaults**: Configure default reminder lead time, alarm ringtone (`TYPE_ALARM`), and pre-alarm notification time globally, and optionally override any of them per rule.
 - **Smart calendar filtering**:
   - Automatically ignores **all-day events** even if they match a rule.

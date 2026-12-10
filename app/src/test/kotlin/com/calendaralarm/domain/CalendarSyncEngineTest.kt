@@ -1,6 +1,7 @@
 package com.calendaralarm.domain
 
 import com.calendaralarm.alarm.AlarmScheduler
+import com.calendaralarm.alarm.RingtoneResolver
 import com.calendaralarm.data.calendar.CalendarEventInstance
 import com.calendaralarm.data.calendar.CalendarInfo
 import com.calendaralarm.data.calendar.CalendarRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration
@@ -40,12 +42,16 @@ class CalendarSyncEngineTest {
             defaultRingtoneUri = "content://alarm/default",
             defaultPreAlarmNotification = 15.minutes,
         ),
+        ringtones: Map<String, String> = mapOf(
+            "blue moon" to "content://alarm/blue_moon",
+        ),
     ): TestHarness {
         val calendarRepo = FakeCalendarRepository()
         val ruleDao = FakeAlarmRuleDao()
         val alarmDao = FakeScheduledAlarmDao()
         val settingsRepo = FakeSettingsRepository(settings)
         val scheduler = FakeAlarmScheduler()
+        val ringtoneResolver = FakeRingtoneResolver(ringtones)
         val engine = CalendarSyncEngine(
             calendarRepository = calendarRepo,
             ruleDao = ruleDao,
@@ -53,6 +59,8 @@ class CalendarSyncEngineTest {
             settingsRepository = settingsRepo,
             eventFilter = EventFilter(),
             ruleMatcher = RuleMatcher(),
+            descriptionAlarmParser = DescriptionAlarmParser(),
+            ringtoneResolver = ringtoneResolver,
             timeCalculator = AlarmTimeCalculator(),
             alarmScheduler = scheduler,
             clock = Clock { nowMillis },
@@ -209,6 +217,184 @@ class CalendarSyncEngineTest {
         assertEquals(PRE_ALARM_SHOWN, h.alarmDao.getAll().first().status)
     }
 
+    @Test
+    fun ownedEventWithBareAlarmDescriptionSchedulesWithGlobalDefaults() = runTest {
+        val h = createHarness()
+        val eventStart = baseNow + 3.hours.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(
+                eventId = 201,
+                title = "Dentist Appointment",
+                startMillis = eventStart,
+                endMillis = eventStart + 1.hours.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+                description = "Bring insurance card\nAlarm",
+                isOwnedByUser = true,
+            ),
+        )
+
+        val result = h.engine.sync()
+
+        assertEquals(1, result.scheduledCount)
+        val alarm = h.alarmDao.getAll().single()
+        assertEquals(CalendarSyncEngine.DESCRIPTION_SOURCE_NAME, alarm.matchedRuleName)
+        assertEquals(10, alarm.leadTimeMinutes)
+        assertEquals(eventStart - 10.minutes.inWholeMilliseconds, alarm.alarmTriggerMillis)
+        assertEquals(eventStart - 25.minutes.inWholeMilliseconds, alarm.preAlarmTriggerMillis)
+        assertEquals("content://alarm/default", alarm.ringtoneUri)
+    }
+
+    @Test
+    fun ownedEventWithDescriptionOverridesAppliesLeadNotificationAndRingtone() = runTest {
+        val h = createHarness()
+        val eventStart = baseNow + 4.hours.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(
+                eventId = 202,
+                title = "Early Flight",
+                startMillis = eventStart,
+                endMillis = eventStart + 2.hours.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+                description = "Alarm 5m Notification 1h Ringtone Blue Moon",
+                isOwnedByUser = true,
+            ),
+        )
+
+        val result = h.engine.sync()
+
+        assertEquals(1, result.scheduledCount)
+        val alarm = h.alarmDao.getAll().single()
+        assertEquals(CalendarSyncEngine.DESCRIPTION_SOURCE_NAME, alarm.matchedRuleName)
+        assertEquals(5, alarm.leadTimeMinutes)
+        assertEquals(eventStart - 5.minutes.inWholeMilliseconds, alarm.alarmTriggerMillis)
+        assertEquals(eventStart - 65.minutes.inWholeMilliseconds, alarm.preAlarmTriggerMillis)
+        assertEquals("content://alarm/blue_moon", alarm.ringtoneUri)
+    }
+
+    @Test
+    fun ownedEventDescriptionCanDisablePreAlarmAndFallsBackOnUnknownRingtone() = runTest {
+        val h = createHarness()
+        val eventStart = baseNow + 3.hours.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(
+                eventId = 203,
+                title = "Quick Reminder",
+                startMillis = eventStart,
+                endMillis = eventStart + 30.minutes.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+                description = "Alarm 15m notify off ringtone Unknown Tone",
+                isOwnedByUser = true,
+            ),
+        )
+
+        h.engine.sync()
+
+        val alarm = h.alarmDao.getAll().single()
+        assertEquals(15, alarm.leadTimeMinutes)
+        assertNull(alarm.preAlarmTriggerMillis)
+        assertEquals("content://alarm/default", alarm.ringtoneUri)
+    }
+
+    @Test
+    fun nonOwnedEventWithAlarmDescriptionIsIgnoredUnlessRuleMatches() = runTest {
+        val h = createHarness()
+        val eventStart = baseNow + 3.hours.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(
+                eventId = 204,
+                title = "Coworker Meeting",
+                startMillis = eventStart,
+                endMillis = eventStart + 1.hours.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+                description = "Alarm 5m",
+                isOwnedByUser = false,
+            ),
+        )
+
+        val result = h.engine.sync()
+
+        assertEquals(0, result.scheduledCount)
+        assertTrue(h.alarmDao.getAll().isEmpty())
+    }
+
+    @Test
+    fun explicitAlarmDescriptionOnOwnedEventOverridesMatchingRule() = runTest {
+        val h = createHarness()
+        h.ruleDao.upsert(
+            AlarmRuleEntity(
+                id = 1,
+                name = "Standup Rule",
+                pattern = "Standup",
+                leadTimeMinutes = 30,
+                ringtoneUri = "content://alarm/rule_tone",
+                preAlarmNotificationMinutes = 20,
+            ),
+        )
+
+        val eventStart = baseNow + 4.hours.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(
+                eventId = 205,
+                title = "Daily Standup",
+                startMillis = eventStart,
+                endMillis = eventStart + 30.minutes.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+                description = "Alarm 5m Notification 1h Ringtone Blue Moon",
+                isOwnedByUser = true,
+            ),
+        )
+
+        h.engine.sync()
+
+        val alarm = h.alarmDao.getAll().single()
+        assertEquals(CalendarSyncEngine.DESCRIPTION_SOURCE_NAME, alarm.matchedRuleName)
+        assertEquals(5, alarm.leadTimeMinutes)
+        assertEquals(eventStart - 5.minutes.inWholeMilliseconds, alarm.alarmTriggerMillis)
+        assertEquals(eventStart - 65.minutes.inWholeMilliseconds, alarm.preAlarmTriggerMillis)
+        assertEquals("content://alarm/blue_moon", alarm.ringtoneUri)
+    }
+
+    @Test
+    fun removingAlarmLineFromDescriptionCancelsAlarmOnNextSync() = runTest {
+        val h = createHarness()
+        val eventStart = baseNow + 3.hours.inWholeMilliseconds
+        val event = CalendarEventInstance(
+            eventId = 206,
+            title = "Personal Errand",
+            startMillis = eventStart,
+            endMillis = eventStart + 1.hours.inWholeMilliseconds,
+            isAllDay = false,
+            isDeclined = false,
+            isCancelled = false,
+            isRecurring = false,
+            description = "Alarm 5m",
+            isOwnedByUser = true,
+        )
+        h.calendarRepo.instances = listOf(event)
+        h.engine.sync()
+        assertEquals(1, h.alarmDao.getAll().size)
+
+        h.calendarRepo.instances = listOf(event.copy(description = "No longer needs an alarm"))
+        val result = h.engine.sync()
+        assertEquals(1, result.cancelledCount)
+        assertTrue(h.alarmDao.getAll().isEmpty())
+    }
+
     private data class TestHarness(
         val engine: CalendarSyncEngine,
         val calendarRepo: FakeCalendarRepository,
@@ -307,5 +493,11 @@ class CalendarSyncEngineTest {
             return true
         }
         override fun cancelAllFor(alarm: ScheduledAlarmEntity) { cancelledAlarms.add(alarm) }
+    }
+
+    private class FakeRingtoneResolver(
+        private val ringtones: Map<String, String>,
+    ) : RingtoneResolver {
+        override fun resolveByName(name: String): String? = ringtones[name.trim().lowercase()]
     }
 }

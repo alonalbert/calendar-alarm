@@ -14,14 +14,18 @@ import android.provider.CalendarContract.Calendars.ACCOUNT_NAME
 import android.provider.CalendarContract.Calendars.ACCOUNT_TYPE
 import android.provider.CalendarContract.Calendars.CALENDAR_COLOR
 import android.provider.CalendarContract.Calendars.CALENDAR_DISPLAY_NAME
+import android.provider.CalendarContract.Calendars.CAL_ACCESS_OWNER
 import android.provider.CalendarContract.Calendars.VISIBLE
 import android.provider.CalendarContract.Calendars._ID
 import android.provider.CalendarContract.Events.STATUS_CANCELED
 import android.provider.CalendarContract.Instances
 import android.provider.CalendarContract.Instances.ALL_DAY
 import android.provider.CalendarContract.Instances.BEGIN
+import android.provider.CalendarContract.Instances.CALENDAR_ACCESS_LEVEL
 import android.provider.CalendarContract.Instances.CALENDAR_ID
+import android.provider.CalendarContract.Instances.DESCRIPTION
 import android.provider.CalendarContract.Instances.END
+import android.provider.CalendarContract.Instances.ORGANIZER
 import android.provider.CalendarContract.Instances.ORIGINAL_ID
 import android.provider.CalendarContract.Instances.RDATE
 import android.provider.CalendarContract.Instances.RRULE
@@ -123,6 +127,7 @@ class AndroidCalendarRepository(
         val projection = arrayOf(
             Instances.EVENT_ID,
             TITLE,
+            DESCRIPTION,
             BEGIN,
             END,
             ALL_DAY,
@@ -132,6 +137,9 @@ class AndroidCalendarRepository(
             RDATE,
             ORIGINAL_ID,
             Instances.OWNER_ACCOUNT,
+            ACCOUNT_NAME,
+            ORGANIZER,
+            CALENDAR_ACCESS_LEVEL,
         )
 
         val placeholders = effectiveCalendarIds.joinToString(",") { "?" }
@@ -151,6 +159,7 @@ class AndroidCalendarRepository(
             )?.use { cursor ->
                 val eventIdIdx = cursor.getColumnIndexOrThrow(Instances.EVENT_ID)
                 val titleIdx = cursor.getColumnIndexOrThrow(TITLE)
+                val descriptionIdx = cursor.getColumnIndexOrThrow(DESCRIPTION)
                 val beginIdx = cursor.getColumnIndexOrThrow(BEGIN)
                 val endIdx = cursor.getColumnIndexOrThrow(END)
                 val allDayIdx = cursor.getColumnIndexOrThrow(ALL_DAY)
@@ -160,11 +169,17 @@ class AndroidCalendarRepository(
                 val rdateIdx = cursor.getColumnIndexOrThrow(RDATE)
                 val originalIdIdx = cursor.getColumnIndexOrThrow(ORIGINAL_ID)
                 val ownerIdx = cursor.getColumnIndexOrThrow(Instances.OWNER_ACCOUNT)
+                val accountNameIdx = cursor.getColumnIndexOrThrow(ACCOUNT_NAME)
+                val organizerIdx = cursor.getColumnIndexOrThrow(ORGANIZER)
+                val accessLevelIdx = cursor.getColumnIndexOrThrow(CALENDAR_ACCESS_LEVEL)
 
                 while (cursor.moveToNext()) {
                     val eventId = cursor.getLong(eventIdIdx)
                     val selfAttendeeStatus = cursor.getInt(selfAttendeeIdx)
                     val ownerAccount = cursor.getString(ownerIdx).orEmpty()
+                    val accountName = cursor.getString(accountNameIdx).orEmpty()
+                    val organizer = cursor.getString(organizerIdx).orEmpty()
+                    val accessLevel = cursor.getInt(accessLevelIdx)
                     val isDeclined = when (selfAttendeeStatus) {
                         ATTENDEE_STATUS_DECLINED -> true
                         ATTENDEE_STATUS_NONE -> {
@@ -193,6 +208,13 @@ class AndroidCalendarRepository(
                             isDeclined = isDeclined,
                             isCancelled = cursor.getInt(statusIdx) == STATUS_CANCELED,
                             isRecurring = !rrule.isNullOrBlank() || !rdate.isNullOrBlank() || !originalId.isNullOrBlank(),
+                            description = cursor.getString(descriptionIdx).orEmpty(),
+                            isOwnedByUser = isEventOwnedByUser(
+                                organizer = organizer,
+                                ownerAccount = ownerAccount,
+                                accountName = accountName,
+                                accessLevel = accessLevel,
+                            ),
                         ),
                     )
                 }
@@ -235,5 +257,24 @@ class AndroidCalendarRepository(
 
     companion object {
         private const val TAG = "AndroidCalendarRepo"
+
+        internal fun isEventOwnedByUser(
+            organizer: String,
+            ownerAccount: String,
+            accountName: String,
+            accessLevel: Int,
+        ): Boolean {
+            val isOwnerCalendar = accessLevel >= CAL_ACCESS_OWNER
+            if (organizer.isBlank()) {
+                return isOwnerCalendar
+            }
+            if (accountName.isNotBlank() && organizer.equals(accountName, ignoreCase = true)) {
+                return true
+            }
+            if (isOwnerCalendar && ownerAccount.isNotBlank() && organizer.equals(ownerAccount, ignoreCase = true)) {
+                return true
+            }
+            return false
+        }
     }
 }

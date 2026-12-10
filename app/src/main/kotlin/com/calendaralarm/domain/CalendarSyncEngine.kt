@@ -1,8 +1,11 @@
 package com.calendaralarm.domain
 
 import com.calendaralarm.alarm.AlarmScheduler
+import com.calendaralarm.alarm.RingtoneResolver
+import com.calendaralarm.data.calendar.CalendarEventInstance
 import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.AlarmRuleDao
+import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
 import com.calendaralarm.data.db.AlarmStatus.DISMISSED
 import com.calendaralarm.data.db.AlarmStatus.PRE_ALARM_SHOWN
@@ -11,7 +14,9 @@ import com.calendaralarm.data.db.AlarmStatus.SCHEDULED
 import com.calendaralarm.data.db.AlarmStatus.SNOOZED
 import com.calendaralarm.data.db.ScheduledAlarmDao
 import com.calendaralarm.data.db.ScheduledAlarmEntity
+import com.calendaralarm.data.settings.GlobalSettings
 import com.calendaralarm.data.settings.SettingsRepository
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
@@ -28,6 +33,7 @@ data class SyncResult(
  * Key guarantees:
  * - All-day events, RSVP NO (declined) events, and canceled events never schedule alarms.
  * - Recurring events mirror their repeating rule via CalendarContract.Instances over a rolling lookahead window.
+ * - User-owned events with an explicit `Alarm` line in their description override title rules.
  * - Any event update (time moved, title changed, RSVP changed to NO, deleted) cancels stale alarms and reschedules.
  * - User-canceled occurrences stay canceled unless the event start time moves to a new occurrenceKey.
  */
@@ -38,6 +44,8 @@ class CalendarSyncEngine(
     private val settingsRepository: SettingsRepository,
     private val eventFilter: EventFilter,
     private val ruleMatcher: RuleMatcher,
+    private val descriptionAlarmParser: DescriptionAlarmParser,
+    private val ringtoneResolver: RingtoneResolver,
     private val timeCalculator: AlarmTimeCalculator,
     private val alarmScheduler: AlarmScheduler,
     private val clock: Clock,
@@ -63,10 +71,11 @@ class CalendarSyncEngine(
         )
 
         val desiredByKey = linkedMapOf<String, ScheduledAlarmEntity>()
+        val ringtoneCache = mutableMapOf<String, String?>()
 
         for (instance in instances) {
             if (!eventFilter.isEligible(instance)) continue
-            val resolved = ruleMatcher.findBestMatch(instance.title, rules, settings) ?: continue
+            val resolved = resolveAlarmConfig(instance, rules, settings, ringtoneCache) ?: continue
 
             val times = timeCalculator.compute(
                 eventStartMillis = instance.startMillis,
@@ -106,7 +115,7 @@ class CalendarSyncEngine(
                 instanceStartMillis = instance.startMillis,
                 instanceEndMillis = instance.endMillis,
                 isRecurring = instance.isRecurring,
-                matchedRuleName = resolved.rule.displayTitle,
+                matchedRuleName = resolved.sourceName,
                 leadTimeMinutes = resolved.leadTime.inWholeMinutes.toInt(),
                 alarmTriggerMillis = times.alarmTriggerMillis,
                 snoozeUntilMillis = if (preservedStatus == SNOOZED) existing?.snoozeUntilMillis else null,
@@ -222,5 +231,50 @@ class CalendarSyncEngine(
             updatedCount = updatedCount,
             cancelledCount = cancelledCount,
         )
+    }
+
+    private fun resolveAlarmConfig(
+        instance: CalendarEventInstance,
+        rules: List<AlarmRuleEntity>,
+        settings: GlobalSettings,
+        ringtoneCache: MutableMap<String, String?>,
+    ): ResolvedEventAlarm? {
+        if (instance.isOwnedByUser) {
+            val directive = descriptionAlarmParser.parse(instance.description)
+            if (directive != null) {
+                val ringtoneUri = directive.ringtoneName?.let { name ->
+                    ringtoneCache.getOrPut(name.lowercase()) {
+                        ringtoneResolver.resolveByName(name)
+                    }
+                } ?: settings.defaultRingtoneUri
+
+                return ResolvedEventAlarm(
+                    sourceName = DESCRIPTION_SOURCE_NAME,
+                    leadTime = (directive.leadTime ?: settings.defaultLeadTime).coerceAtLeast(Duration.ZERO),
+                    ringtoneUri = ringtoneUri,
+                    preAlarmNotification = (directive.preAlarmNotification ?: settings.defaultPreAlarmNotification)
+                        .coerceAtLeast(Duration.ZERO),
+                )
+            }
+        }
+
+        val matched = ruleMatcher.findBestMatch(instance.title, rules, settings) ?: return null
+        return ResolvedEventAlarm(
+            sourceName = matched.rule.displayTitle,
+            leadTime = matched.leadTime,
+            ringtoneUri = matched.ringtoneUri,
+            preAlarmNotification = matched.preAlarmNotification,
+        )
+    }
+
+    private data class ResolvedEventAlarm(
+        val sourceName: String,
+        val leadTime: Duration,
+        val ringtoneUri: String?,
+        val preAlarmNotification: Duration,
+    )
+
+    companion object {
+        const val DESCRIPTION_SOURCE_NAME = "Event description"
     }
 }
