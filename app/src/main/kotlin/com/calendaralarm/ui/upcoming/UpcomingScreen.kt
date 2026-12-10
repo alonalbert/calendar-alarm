@@ -103,10 +103,8 @@ fun UpcomingScreen(
         }
     }
 
-    val nextActiveAlarm = remember(state.alarms, nowMillis) {
-        state.alarms
-            .filter { it.isActive && it.effectiveTriggerMillis > nowMillis }
-            .minByOrNull { it.effectiveTriggerMillis }
+    val nextActiveAlarm = remember(state.nextActiveAlarm, nowMillis) {
+        state.nextActiveAlarm?.takeIf { it.isActive && it.effectiveTriggerMillis > nowMillis }
     }
 
     Scaffold(

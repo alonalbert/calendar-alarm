@@ -200,19 +200,85 @@ class UpcomingAlarmSortTest {
         assertEquals(listOf("earliest-event", "a", "b"), sorted.map { it.occurrenceKey })
     }
 
+    @Test
+    fun showsOnlyNextInstanceOfEachRepeatingAlarm() {
+        val alarms = listOf(
+            alarm(
+                key = "standup-day-1-dismissed",
+                eventId = 10L,
+                isRecurring = true,
+                eventStartMillis = baseTime + 30.minutes.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 20.minutes.inWholeMilliseconds,
+                status = DISMISSED,
+            ),
+            alarm(
+                key = "standup-day-2",
+                eventId = 10L,
+                isRecurring = true,
+                eventStartMillis = baseTime + 25.hours.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 24.hours.inWholeMilliseconds,
+            ),
+            alarm(
+                key = "standup-day-3",
+                eventId = 10L,
+                isRecurring = true,
+                eventStartMillis = baseTime + 49.hours.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 48.hours.inWholeMilliseconds,
+            ),
+            alarm(
+                key = "one-off-1",
+                eventId = 20L,
+                isRecurring = false,
+                eventStartMillis = baseTime + 2.hours.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 1.hours.inWholeMilliseconds,
+            ),
+            alarm(
+                key = "sync-week-1",
+                eventId = 30L,
+                isRecurring = true,
+                eventStartMillis = baseTime + 4.hours.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 3.hours.inWholeMilliseconds,
+            ),
+            alarm(
+                key = "sync-week-2",
+                eventId = 30L,
+                isRecurring = true,
+                eventStartMillis = baseTime + 172.hours.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 171.hours.inWholeMilliseconds,
+            ),
+            alarm(
+                key = "one-off-2",
+                eventId = 21L,
+                isRecurring = false,
+                eventStartMillis = baseTime + 30.hours.inWholeMilliseconds,
+                alarmTriggerMillis = baseTime + 29.hours.inWholeMilliseconds,
+            ),
+        )
+
+        val upcoming = UpcomingViewModel.filterAndSortUpcomingAlarms(alarms, nowMillis = baseTime)
+        val collapsed = UpcomingViewModel.collapseRecurringAlarms(upcoming)
+
+        assertEquals(
+            listOf("one-off-1", "sync-week-1", "standup-day-2", "one-off-2"),
+            collapsed.map { it.occurrenceKey },
+        )
+    }
+
     private fun alarm(
         key: String,
         eventStartMillis: Long,
         alarmTriggerMillis: Long,
+        eventId: Long = 1L,
+        isRecurring: Boolean = false,
         snoozeUntilMillis: Long? = null,
         status: AlarmStatus = SCHEDULED,
     ): ScheduledAlarmEntity = ScheduledAlarmEntity(
         occurrenceKey = key,
-        eventId = 1L,
+        eventId = eventId,
         eventTitle = "Event $key",
         instanceStartMillis = eventStartMillis,
         instanceEndMillis = eventStartMillis + 30.minutes.inWholeMilliseconds,
-        isRecurring = false,
+        isRecurring = isRecurring,
         matchedRuleName = "Rule",
         leadTimeMinutes = ((eventStartMillis - alarmTriggerMillis) / 60_000L).toInt(),
         alarmTriggerMillis = alarmTriggerMillis,

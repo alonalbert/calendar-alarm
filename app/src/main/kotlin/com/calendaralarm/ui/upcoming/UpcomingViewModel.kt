@@ -26,6 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 
 data class UpcomingUiState(
     val alarms: List<ScheduledAlarmEntity> = emptyList(),
+    val nextActiveAlarm: ScheduledAlarmEntity? = null,
     val ruleCount: Int = 0,
     val hasCalendarPermission: Boolean = false,
     val hasNotificationPermission: Boolean = true,
@@ -64,8 +65,10 @@ class UpcomingViewModel(
         refreshTick,
         lastSyncMessage,
     ) { alarms, rules, syncing, _, message ->
+        val upcoming = filterAndSortUpcomingAlarms(alarms, nowMillis = clock.nowMillis())
         UpcomingUiState(
-            alarms = filterAndSortUpcomingAlarms(alarms, nowMillis = clock.nowMillis()),
+            alarms = collapseRecurringAlarms(upcoming),
+            nextActiveAlarm = upcoming.firstOrNull { it.isActive },
             ruleCount = rules.size,
             hasCalendarPermission = calendarRepository.hasCalendarPermission(),
             hasNotificationPermission = alarmNotifications.canPostNotifications(),
@@ -143,5 +146,14 @@ class UpcomingViewModel(
         ): List<ScheduledAlarmEntity> = alarms
             .filter { it.status != DISMISSED && it.effectiveTriggerMillis > nowMillis }
             .sortedWith(ALARM_ACTIVATION_COMPARATOR)
+
+        internal fun collapseRecurringAlarms(
+            sortedUpcomingAlarms: List<ScheduledAlarmEntity>,
+        ): List<ScheduledAlarmEntity> {
+            val seenRecurringEventIds = mutableSetOf<Long>()
+            return sortedUpcomingAlarms.filter { alarm ->
+                !alarm.isRecurring || seenRecurringEventIds.add(alarm.eventId)
+            }
+        }
     }
 }
