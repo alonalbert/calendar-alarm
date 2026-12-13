@@ -13,6 +13,7 @@ import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RINGTONE_URI
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_SNOOZE_DURATION_MINUTES
 import com.calendaralarm.data.db.AlarmStatus.CANCELLED_BY_USER
 import com.calendaralarm.data.db.AlarmStatus.DISMISSED
 import com.calendaralarm.data.db.AlarmStatus.RINGING
@@ -43,6 +44,8 @@ class AlarmTriggerReceiver : BroadcastReceiver(), KoinComponent {
         val fallbackRule = intent.getStringExtra(EXTRA_RULE_NAME).orEmpty()
         val fallbackRingtone = intent.getStringExtra(EXTRA_RINGTONE_URI)
         val fallbackRequestCode = intent.getIntExtra(EXTRA_REQUEST_CODE, 1)
+        val fallbackSnoozeMinutes = intent.getIntExtra(EXTRA_SNOOZE_DURATION_MINUTES, -1)
+            .takeIf { it > 0 }
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -61,6 +64,7 @@ class AlarmTriggerReceiver : BroadcastReceiver(), KoinComponent {
                     scheduledAlarmDao.updateStatus(occurrenceKey, RINGING, snoozeUntilMillis = null)
                 }
 
+                val snoozeDurationMinutes = alarm?.snoozeDurationMinutes ?: fallbackSnoozeMinutes
                 val serviceIntent = Intent(context, AlarmPlaybackService::class.java).apply {
                     action = ACTION_START_PLAYBACK
                     putExtra(EXTRA_OCCURRENCE_KEY, occurrenceKey)
@@ -69,6 +73,9 @@ class AlarmTriggerReceiver : BroadcastReceiver(), KoinComponent {
                     putExtra(EXTRA_RULE_NAME, alarm?.matchedRuleName ?: fallbackRule)
                     putExtra(EXTRA_RINGTONE_URI, alarm?.ringtoneUri ?: fallbackRingtone)
                     putExtra(EXTRA_REQUEST_CODE, requestCode)
+                    if (snoozeDurationMinutes != null) {
+                        putExtra(EXTRA_SNOOZE_DURATION_MINUTES, snoozeDurationMinutes)
+                    }
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
 

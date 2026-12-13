@@ -23,7 +23,7 @@ class Converters {
 
 @Database(
     entities = [AlarmRuleEntity::class, ScheduledAlarmEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -75,6 +75,13 @@ abstract class CalendarAlarmDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE `scheduled_alarms`")
                 db.execSQL("ALTER TABLE `scheduled_alarms_new` RENAME TO `scheduled_alarms`")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `alarm_rules` ADD COLUMN `snoozeDurationMinutes` INTEGER")
+                db.execSQL("ALTER TABLE `scheduled_alarms` ADD COLUMN `snoozeDurationMinutes` INTEGER")
             }
         }
     }

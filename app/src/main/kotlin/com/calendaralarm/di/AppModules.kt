@@ -1,6 +1,7 @@
 package com.calendaralarm.di
 
 import androidx.room.Room
+import com.calendaralarm.alarm.AlarmActionHandler
 import com.calendaralarm.alarm.AlarmNotifications
 import com.calendaralarm.alarm.AlarmScheduler
 import com.calendaralarm.alarm.AndroidAlarmScheduler
@@ -12,6 +13,7 @@ import com.calendaralarm.data.calendar.CalendarRepository
 import com.calendaralarm.data.db.CalendarAlarmDatabase
 import com.calendaralarm.data.db.CalendarAlarmDatabase.Companion.DATABASE_NAME
 import com.calendaralarm.data.db.CalendarAlarmDatabase.Companion.MIGRATION_1_2
+import com.calendaralarm.data.db.CalendarAlarmDatabase.Companion.MIGRATION_2_3
 import com.calendaralarm.data.settings.DataStoreSettingsRepository
 import com.calendaralarm.data.settings.SettingsRepository
 import com.calendaralarm.domain.AlarmTimeCalculator
@@ -40,7 +42,7 @@ val dataModule = module {
             CalendarAlarmDatabase::class.java,
             DATABASE_NAME,
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
     single { get<CalendarAlarmDatabase>().alarmRuleDao() }
@@ -63,6 +65,7 @@ val alarmModule = module {
     single { AlarmNotifications(androidContext()) }
     singleOf(::AndroidAlarmScheduler) bind AlarmScheduler::class
     singleOf(::AndroidRingtoneResolver) bind RingtoneResolver::class
+    singleOf(::AlarmActionHandler)
 }
 
 val workerModule = module {

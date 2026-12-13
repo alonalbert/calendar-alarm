@@ -35,9 +35,14 @@ data class ScheduledAlarmEntity(
     val ringtoneUri: String?,
     val status: AlarmStatus,
     val requestCode: Int,
+    /** Optional per-alarm snooze duration override in minutes. Null inherits global default. */
+    val snoozeDurationMinutes: Int? = null,
 ) {
     val leadTime: Duration
         get() = leadTimeMinutes.minutes
+
+    val snoozeDuration: Duration?
+        get() = snoozeDurationMinutes?.minutes
 
     val effectiveTriggerMillis: Long
         get() = if (status == SNOOZED && snoozeUntilMillis != null) {

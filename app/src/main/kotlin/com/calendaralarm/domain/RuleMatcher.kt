@@ -9,12 +9,14 @@ import com.calendaralarm.data.db.MatchType.STARTS_WITH
 import com.calendaralarm.data.settings.GlobalSettings
 import kotlin.text.RegexOption.IGNORE_CASE
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 data class ResolvedAlarmConfig(
     val rule: AlarmRuleEntity,
     val leadTime: Duration,
     val ringtoneUri: String?,
     val preAlarmNotification: Duration,
+    val snoozeDuration: Duration? = null,
 )
 
 /**
@@ -55,6 +57,7 @@ class RuleMatcher {
             preAlarmNotification = (
                 matchedRule.preAlarmNotification ?: settings.defaultPreAlarmNotification
                 ).coerceAtLeast(Duration.ZERO),
+            snoozeDuration = matchedRule.snoozeDuration?.coerceAtLeast(1.minutes),
         )
     }
 

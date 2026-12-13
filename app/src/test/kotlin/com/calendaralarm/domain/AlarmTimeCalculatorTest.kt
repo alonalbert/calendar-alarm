@@ -60,4 +60,27 @@ class AlarmTimeCalculatorTest {
         assertEquals(codeA, codeB)
         assertTrue(codeA > 0)
     }
+
+    @Test
+    fun resolvesSnoozeDurationOverrideOrDefault() {
+        assertEquals(10.minutes, calculator.resolveSnoozeDuration(10.minutes, 5.minutes))
+        assertEquals(5.minutes, calculator.resolveSnoozeDuration(null, 5.minutes))
+        assertEquals(1.minutes, calculator.resolveSnoozeDuration(Duration.ZERO, 5.minutes))
+    }
+
+    @Test
+    fun computesPreAlarmSnoozeFromAlarmTriggerWhenStillInFuture() {
+        val alarmTrigger = 20_000_000L
+        val nowBeforeAlarm = alarmTrigger - 10.minutes.inWholeMilliseconds
+        assertEquals(
+            alarmTrigger + 15.minutes.inWholeMilliseconds,
+            calculator.computePreAlarmSnoozeTrigger(nowBeforeAlarm, alarmTrigger, 15.minutes),
+        )
+
+        val nowAfterAlarm = alarmTrigger + 2.minutes.inWholeMilliseconds
+        assertEquals(
+            nowAfterAlarm + 15.minutes.inWholeMilliseconds,
+            calculator.computePreAlarmSnoozeTrigger(nowAfterAlarm, alarmTrigger, 15.minutes),
+        )
+    }
 }

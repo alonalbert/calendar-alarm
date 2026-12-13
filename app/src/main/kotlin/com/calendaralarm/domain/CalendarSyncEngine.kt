@@ -123,6 +123,7 @@ class CalendarSyncEngine(
                 ringtoneUri = resolved.ringtoneUri,
                 status = preservedStatus,
                 requestCode = existing?.requestCode ?: timeCalculator.requestCodeFor(instance.occurrenceKey),
+                snoozeDurationMinutes = resolved.snoozeDuration?.inWholeMinutes?.toInt(),
             )
             desiredByKey[entity.occurrenceKey] = entity
         }
@@ -254,6 +255,7 @@ class CalendarSyncEngine(
                     ringtoneUri = ringtoneUri,
                     preAlarmNotification = (directive.preAlarmNotification ?: settings.defaultPreAlarmNotification)
                         .coerceAtLeast(Duration.ZERO),
+                    snoozeDuration = directive.snoozeDuration?.coerceAtLeast(1.minutes),
                 )
             }
         }
@@ -264,6 +266,7 @@ class CalendarSyncEngine(
             leadTime = matched.leadTime,
             ringtoneUri = matched.ringtoneUri,
             preAlarmNotification = matched.preAlarmNotification,
+            snoozeDuration = matched.snoozeDuration,
         )
     }
 
@@ -272,6 +275,7 @@ class CalendarSyncEngine(
         val leadTime: Duration,
         val ringtoneUri: String?,
         val preAlarmNotification: Duration,
+        val snoozeDuration: Duration?,
     )
 
     companion object {

@@ -189,6 +189,23 @@ class DescriptionAlarmParserTest {
     }
 
     @Test
+    fun parsesSnoozeOverrideInAnyOrderAndWithRingtone() {
+        assertEquals(
+            ParsedAlarmDirective(
+                leadTime = 5.minutes,
+                preAlarmNotification = 1.hours,
+                ringtoneName = "Blue Moon",
+                snoozeDuration = 10.minutes,
+            ),
+            parser.parse("Alarm 5m Notification 1h Ringtone Blue Moon Snooze 10m"),
+        )
+        assertEquals(
+            ParsedAlarmDirective(snoozeDuration = 15.minutes),
+            parser.parse("Alarm snooze=15m"),
+        )
+    }
+
+    @Test
     fun ignoresProseAndInvalidDirectives() {
         assertNull(parser.parse(""))
         assertNull(parser.parse("   "))
@@ -201,5 +218,7 @@ class DescriptionAlarmParserTest {
         assertNull(parser.parse("Alarm ringtone \"unclosed quote"))
         assertNull(parser.parse("Alarm notify invalid"))
         assertNull(parser.parse("Alarm lead abc"))
+        assertNull(parser.parse("Alarm snooze 0m"))
+        assertNull(parser.parse("Alarm snooze invalid"))
     }
 }

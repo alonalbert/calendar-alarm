@@ -22,6 +22,7 @@ import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RINGTONE_URI
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_SNOOZE_DURATION_MINUTES
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.ui.MainActivity
 
@@ -31,6 +32,7 @@ interface AlarmScheduler {
     fun scheduleSnoozeAlarm(alarm: ScheduledAlarmEntity, snoozeTriggerMillis: Long)
     fun schedulePreAlarmNotification(alarm: ScheduledAlarmEntity, preAlarmTriggerMillis: Long)
     fun showPreAlarmNow(alarm: ScheduledAlarmEntity): Boolean
+    fun cancelPreAlarmNotification(requestCode: Int)
     fun cancelAllFor(alarm: ScheduledAlarmEntity)
 }
 
@@ -99,6 +101,10 @@ class AndroidAlarmScheduler(
         return notifications.showPreAlarmNotification(alarm)
     }
 
+    override fun cancelPreAlarmNotification(requestCode: Int) {
+        notifications.cancelPreAlarmNotification(requestCode)
+    }
+
     override fun cancelAllFor(alarm: ScheduledAlarmEntity) {
         alarmManager.cancel(buildAlarmPendingIntent(alarm, isSnooze = false))
         alarmManager.cancel(buildAlarmPendingIntent(alarm, isSnooze = true))
@@ -154,6 +160,7 @@ class AndroidAlarmScheduler(
             putExtra(EXTRA_RULE_NAME, alarm.matchedRuleName)
             putExtra(EXTRA_RINGTONE_URI, alarm.ringtoneUri)
             putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
+            alarm.snoozeDurationMinutes?.let { putExtra(EXTRA_SNOOZE_DURATION_MINUTES, it) }
         }
         val reqCode = if (isSnooze) alarm.requestCode + SNOOZE_CODE_OFFSET else alarm.requestCode
         return PendingIntent.getBroadcast(

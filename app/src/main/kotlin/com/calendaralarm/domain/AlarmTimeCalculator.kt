@@ -28,8 +28,19 @@ class AlarmTimeCalculator {
         )
     }
 
+    fun resolveSnoozeDuration(
+        alarmOverride: Duration?,
+        defaultSnoozeDuration: Duration,
+    ): Duration = (alarmOverride ?: defaultSnoozeDuration).coerceAtLeast(1.minutes)
+
     fun computeSnoozeTrigger(nowMillis: Long, snoozeDuration: Duration): Long =
         nowMillis + snoozeDuration.coerceAtLeast(1.minutes).inWholeMilliseconds
+
+    fun computePreAlarmSnoozeTrigger(
+        nowMillis: Long,
+        alarmTriggerMillis: Long,
+        snoozeDuration: Duration,
+    ): Long = maxOf(nowMillis, alarmTriggerMillis) + snoozeDuration.coerceAtLeast(1.minutes).inWholeMilliseconds
 
     fun shouldShowPreAlarmImmediately(
         nowMillis: Long,

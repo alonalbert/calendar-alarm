@@ -107,6 +107,13 @@ fun RuleEditorSheet(
         )
     }
 
+    var overrideSnooze by remember(initialRule) { mutableStateOf(initialRule?.snoozeDuration != null) }
+    var snoozeInput by remember(initialRule) {
+        mutableStateOf(
+            (initialRule?.snoozeDuration ?: globalSettings.snoozeDuration).inWholeMinutes.toString(),
+        )
+    }
+
     var ringtoneUri by remember(initialRule) { mutableStateOf(initialRule?.ringtoneUri) }
     var ringtoneTitle by remember(initialRule) { mutableStateOf(initialRule?.ringtoneTitle) }
 
@@ -343,6 +350,34 @@ fun RuleEditorSheet(
                 )
             }
 
+            // Snooze duration override
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = SpaceBetween,
+                verticalAlignment = CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Custom snooze length", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = "Global default: ${globalSettings.snoozeDuration.inWholeMinutes} min",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = overrideSnooze, onCheckedChange = { overrideSnooze = it })
+            }
+
+            if (overrideSnooze) {
+                OutlinedTextField(
+                    value = snoozeInput,
+                    onValueChange = { input -> snoozeInput = input.filter { it.isDigit() } },
+                    label = { Text("Snooze duration in minutes (1–60)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             HorizontalDivider()
 
             // Ringtone override
@@ -415,6 +450,11 @@ fun RuleEditorSheet(
                         } else {
                             null
                         }
+                        val parsedSnooze = if (overrideSnooze) {
+                            snoozeInput.toIntOrNull()?.coerceIn(1, 60)
+                        } else {
+                            null
+                        }
                         val result = (initialRule ?: AlarmRuleEntity(pattern = pattern.trim())).copy(
                             name = name.trim(),
                             pattern = pattern.trim(),
@@ -422,6 +462,7 @@ fun RuleEditorSheet(
                             caseSensitive = caseSensitive,
                             leadTimeMinutes = parsedLead,
                             preAlarmNotificationMinutes = parsedPre,
+                            snoozeDurationMinutes = parsedSnooze,
                             ringtoneUri = ringtoneUri,
                             ringtoneTitle = ringtoneTitle,
                         )

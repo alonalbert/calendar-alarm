@@ -36,6 +36,7 @@ import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RINGTONE_URI
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_SNOOZE_DURATION_MINUTES
 import com.calendaralarm.alarm.AlarmNotifications.Companion.FOREGROUND_RINGING_NOTIFICATION_ID
 import com.calendaralarm.data.db.AlarmStatus.DISMISSED
 import com.calendaralarm.data.db.ScheduledAlarmDao
@@ -60,6 +61,7 @@ data class ActiveAlarmState(
     val eventStartMillis: Long,
     val ruleName: String,
     val requestCode: Int,
+    val snoozeDurationMinutes: Int? = null,
 )
 
 /**
@@ -95,6 +97,8 @@ class AlarmPlaybackService : Service() {
                 val ruleName = intent?.getStringExtra(EXTRA_RULE_NAME).orEmpty()
                 val ringtoneUriString = intent?.getStringExtra(EXTRA_RINGTONE_URI)
                 val requestCode = intent?.getIntExtra(EXTRA_REQUEST_CODE, 1) ?: 1
+                val snoozeDurationMinutes = intent?.getIntExtra(EXTRA_SNOOZE_DURATION_MINUTES, -1)
+                    ?.takeIf { it > 0 }
 
                 if (occurrenceKey == null) {
                     stopSelf()
@@ -107,6 +111,7 @@ class AlarmPlaybackService : Service() {
                     eventStartMillis = eventStartMillis,
                     ruleName = ruleName,
                     requestCode = requestCode,
+                    snoozeDurationMinutes = snoozeDurationMinutes,
                 )
                 _activeAlarm.value = activeState
 
@@ -120,6 +125,7 @@ class AlarmPlaybackService : Service() {
                     eventStartMillis = eventStartMillis,
                     ruleName = ruleName,
                     requestCode = requestCode,
+                    snoozeDurationMinutes = snoozeDurationMinutes,
                 )
 
                 if (SDK_INT >= Q) {

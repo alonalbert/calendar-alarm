@@ -77,6 +77,7 @@ class RuleMatcherTest {
             leadTimeMinutes = 30,
             ringtoneUri = null, // inherit global default
             preAlarmNotificationMinutes = 0, // explicitly disable pre-alarm
+            snoozeDurationMinutes = 12,
         )
         val disabledHighest = AlarmRuleEntity(
             id = 3,
@@ -98,6 +99,7 @@ class RuleMatcherTest {
         assertEquals(30.minutes, resolved.leadTime)
         assertEquals("content://alarm/default", resolved.ringtoneUri)
         assertEquals(Duration.ZERO, resolved.preAlarmNotification)
+        assertEquals(12.minutes, resolved.snoozeDuration)
     }
 
     @Test
@@ -109,6 +111,7 @@ class RuleMatcherTest {
         assertEquals(10.minutes, resolved!!.leadTime)
         assertEquals("content://alarm/default", resolved.ringtoneUri)
         assertEquals(15.minutes, resolved.preAlarmNotification)
+        assertNull(resolved.snoozeDuration)
     }
 
     @Test

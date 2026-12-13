@@ -395,6 +395,49 @@ class CalendarSyncEngineTest {
         assertTrue(h.alarmDao.getAll().isEmpty())
     }
 
+    @Test
+    fun propagatesSnoozeOverrideFromRuleAndDescription() = runTest {
+        val h = createHarness()
+        h.ruleDao.upsert(
+            AlarmRuleEntity(
+                id = 1,
+                pattern = "Standup",
+                snoozeDurationMinutes = 12,
+            ),
+        )
+        val eventStart = baseNow + 3.hours.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(
+                eventId = 301,
+                title = "Daily Standup",
+                startMillis = eventStart,
+                endMillis = eventStart + 30.minutes.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+            ),
+            CalendarEventInstance(
+                eventId = 302,
+                title = "Personal Task",
+                startMillis = eventStart,
+                endMillis = eventStart + 30.minutes.inWholeMilliseconds,
+                isAllDay = false,
+                isDeclined = false,
+                isCancelled = false,
+                isRecurring = false,
+                description = "Alarm 5m Snooze 20m",
+                isOwnedByUser = true,
+            ),
+        )
+
+        h.engine.sync()
+
+        val byEventId = h.alarmDao.getAll().associateBy { it.eventId }
+        assertEquals(12, byEventId[301L]?.snoozeDurationMinutes)
+        assertEquals(20, byEventId[302L]?.snoozeDurationMinutes)
+    }
+
     private data class TestHarness(
         val engine: CalendarSyncEngine,
         val calendarRepo: FakeCalendarRepository,
@@ -480,6 +523,7 @@ class CalendarSyncEngineTest {
         val scheduledPreAlarms = mutableListOf<Pair<ScheduledAlarmEntity, Long>>()
         val immediatePreAlarms = mutableListOf<ScheduledAlarmEntity>()
         val cancelledAlarms = mutableListOf<ScheduledAlarmEntity>()
+        val cancelledPreAlarmRequestCodes = mutableListOf<Int>()
 
         override fun canScheduleExactAlarms(): Boolean = true
         override fun scheduleAlarm(alarm: ScheduledAlarmEntity) { scheduledAlarms.add(alarm) }
@@ -491,6 +535,9 @@ class CalendarSyncEngineTest {
             if (!allowImmediatePreAlarm) return false
             immediatePreAlarms.add(alarm)
             return true
+        }
+        override fun cancelPreAlarmNotification(requestCode: Int) {
+            cancelledPreAlarmRequestCodes.add(requestCode)
         }
         override fun cancelAllFor(alarm: ScheduledAlarmEntity) { cancelledAlarms.add(alarm) }
     }

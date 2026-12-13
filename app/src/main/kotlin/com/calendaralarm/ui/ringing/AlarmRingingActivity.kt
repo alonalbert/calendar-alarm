@@ -57,6 +57,7 @@ import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_SNOOZE_DURATION_MINUTES
 import com.calendaralarm.alarm.AlarmPlaybackService
 import com.calendaralarm.data.settings.SettingsRepository
 import com.calendaralarm.ui.theme.AppIcons.AlarmOff
@@ -89,6 +90,8 @@ class AlarmRingingActivity : ComponentActivity() {
         val initialTitle = intent.getStringExtra(EXTRA_EVENT_TITLE) ?: "Calendar Alarm"
         val initialEventStart = intent.getLongExtra(EXTRA_EVENT_START_MILLIS, 0L)
         val initialRuleName = intent.getStringExtra(EXTRA_RULE_NAME).orEmpty()
+        val initialSnoozeMinutes = intent.getIntExtra(EXTRA_SNOOZE_DURATION_MINUTES, -1)
+            .takeIf { it > 0 }
 
         setContent {
             CalendarAlarmTheme(forceDark = true) {
@@ -99,7 +102,8 @@ class AlarmRingingActivity : ComponentActivity() {
                 val title = activeAlarm?.eventTitle ?: initialTitle
                 val eventStartMillis = activeAlarm?.eventStartMillis ?: initialEventStart
                 val ruleName = activeAlarm?.ruleName ?: initialRuleName
-                val snoozeDuration = settings?.snoozeDuration ?: 5.minutes
+                val snoozeOverride = (activeAlarm?.snoozeDurationMinutes ?: initialSnoozeMinutes)?.minutes
+                val snoozeDuration = snoozeOverride ?: settings?.snoozeDuration ?: 5.minutes
 
                 // Auto-close if dismissed/snoozed from the notification shade or auto-silenced
                 var sawActiveAlarm by remember { mutableStateOf(activeAlarm != null) }

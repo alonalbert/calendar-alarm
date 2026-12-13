@@ -34,11 +34,13 @@ import com.calendaralarm.R
 import com.calendaralarm.alarm.AlarmExtras.ACTION_CANCEL_PRE_ALARM
 import com.calendaralarm.alarm.AlarmExtras.ACTION_DISMISS_ALARM
 import com.calendaralarm.alarm.AlarmExtras.ACTION_SNOOZE_ALARM
+import com.calendaralarm.alarm.AlarmExtras.ACTION_SNOOZE_PRE_ALARM
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_START_MILLIS
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_EVENT_TITLE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_OCCURRENCE_KEY
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_REQUEST_CODE
 import com.calendaralarm.alarm.AlarmExtras.EXTRA_RULE_NAME
+import com.calendaralarm.alarm.AlarmExtras.EXTRA_SNOOZE_DURATION_MINUTES
 import com.calendaralarm.data.db.ScheduledAlarmEntity
 import com.calendaralarm.ui.MainActivity
 import com.calendaralarm.ui.ringing.AlarmRingingActivity
@@ -81,7 +83,7 @@ class AlarmNotifications(
             "Upcoming Alarm Notice",
             IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Shows shortly before an alarm fires with an option to cancel it"
+            description = "Shows shortly before an alarm fires with options to snooze or cancel it"
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
@@ -104,6 +106,7 @@ class AlarmNotifications(
         eventStartMillis: Long,
         ruleName: String,
         requestCode: Int,
+        snoozeDurationMinutes: Int? = null,
     ): Notification {
         ensureChannels()
 
@@ -114,6 +117,9 @@ class AlarmNotifications(
             putExtra(EXTRA_EVENT_START_MILLIS, eventStartMillis)
             putExtra(EXTRA_RULE_NAME, ruleName)
             putExtra(EXTRA_REQUEST_CODE, requestCode)
+            if (snoozeDurationMinutes != null) {
+                putExtra(EXTRA_SNOOZE_DURATION_MINUTES, snoozeDurationMinutes)
+            }
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
@@ -180,6 +186,18 @@ class AlarmNotifications(
             FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
+        val snoozeIntent = Intent(context, AlarmActionReceiver::class.java).apply {
+            action = ACTION_SNOOZE_PRE_ALARM
+            putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
+            putExtra(EXTRA_REQUEST_CODE, alarm.requestCode)
+        }
+        val snoozePendingIntent = PendingIntent.getBroadcast(
+            context,
+            alarm.requestCode + OFFSET_PRE_ALARM_SNOOZE,
+            snoozeIntent,
+            FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
+        )
+
         val cancelIntent = Intent(context, AlarmActionReceiver::class.java).apply {
             action = ACTION_CANCEL_PRE_ALARM
             putExtra(EXTRA_OCCURRENCE_KEY, alarm.occurrenceKey)
@@ -209,6 +227,7 @@ class AlarmNotifications(
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openAppPendingIntent)
             .setOngoing(false)
+            .addAction(0, "Snooze", snoozePendingIntent)
             .addAction(0, "Cancel alarm", cancelPendingIntent)
             .build()
 
@@ -277,6 +296,7 @@ class AlarmNotifications(
         private const val OFFSET_PRE_ALARM_OPEN = 400_000_000
         private const val OFFSET_PRE_ALARM_CANCEL = 500_000_000
         private const val OFFSET_MISSED = 600_000_000
+        private const val OFFSET_PRE_ALARM_SNOOZE = 700_000_000
 
         fun preAlarmNotificationId(requestCode: Int): Int = 20_000 + (requestCode % 100_000)
         fun missedAlarmNotificationId(requestCode: Int): Int = 120_000 + (requestCode % 100_000)

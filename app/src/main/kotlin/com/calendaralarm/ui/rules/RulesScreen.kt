@@ -53,6 +53,7 @@ import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.settings.GlobalSettings
 import com.calendaralarm.ui.theme.AppIcons.MusicNote
 import com.calendaralarm.ui.theme.AppIcons.Schedule
+import com.calendaralarm.ui.theme.AppIcons.Snooze
 import kotlin.time.Duration
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -190,6 +191,8 @@ private fun RuleCard(
         preAlarm == Duration.ZERO -> "Default (off)"
         else -> "Default (${preAlarm.inWholeMinutes}m)"
     }
+    val snoozeText = rule.snoozeDuration?.let { "${it.inWholeMinutes}m snooze" }
+        ?: "Default (${settings.snoozeDuration.inWholeMinutes}m)"
     val ringtoneText = rule.ringtoneTitle ?: "Default (${settings.defaultRingtoneTitle})"
 
     Card(
@@ -256,7 +259,13 @@ private fun RuleCard(
                 RuleMetaTag(icon = Schedule, text = leadText)
                 RuleMetaTag(icon = Rounded.Notifications, text = preText)
             }
-            RuleMetaTag(icon = MusicNote, text = ringtoneText)
+            Row(
+                verticalAlignment = CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RuleMetaTag(icon = Snooze, text = snoozeText)
+                RuleMetaTag(icon = MusicNote, text = ringtoneText)
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

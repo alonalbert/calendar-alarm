@@ -30,6 +30,8 @@ data class AlarmRuleEntity(
     val ringtoneTitle: String? = null,
     /** Minutes before alarm fire time to show the cancellable pre-alarm notification. Null inherits global default; 0 disables. */
     val preAlarmNotificationMinutes: Int? = null,
+    /** Snooze duration in minutes. Null inherits global default. */
+    val snoozeDurationMinutes: Int? = null,
 ) {
     val displayTitle: String
         get() = name.ifBlank { pattern }
@@ -39,4 +41,7 @@ data class AlarmRuleEntity(
 
     val preAlarmNotification: Duration?
         get() = preAlarmNotificationMinutes?.minutes
+
+    val snoozeDuration: Duration?
+        get() = snoozeDurationMinutes?.minutes
 }

@@ -13,6 +13,7 @@ data class ParsedAlarmDirective(
     val leadTime: Duration? = null,
     val preAlarmNotification: Duration? = null,
     val ringtoneName: String? = null,
+    val snoozeDuration: Duration? = null,
 )
 
 /**
@@ -61,6 +62,7 @@ class DescriptionAlarmParser {
         var leadTime: Duration? = null
         var preAlarmNotification: Duration? = null
         var ringtoneName: String? = null
+        var snoozeDuration: Duration? = null
         var parsedAnySetting = false
 
         var i = 0
@@ -100,6 +102,14 @@ class DescriptionAlarmParser {
                     parsedAnySetting = true
                     i++
                 }
+                in SNOOZE_KEYWORDS -> {
+                    i++
+                    val valueToken = tokens.getOrNull(i) as? Token.Word ?: return null
+                    val duration = parseDuration(valueToken.value)?.takeIf { it > Duration.ZERO } ?: return null
+                    snoozeDuration = duration
+                    parsedAnySetting = true
+                    i++
+                }
                 in RINGTONE_KEYWORDS -> {
                     i++
                     val next = tokens.getOrNull(i) ?: return null
@@ -132,6 +142,7 @@ class DescriptionAlarmParser {
             leadTime = leadTime,
             preAlarmNotification = preAlarmNotification,
             ringtoneName = ringtoneName,
+            snoozeDuration = snoozeDuration,
         )
     }
 
@@ -189,7 +200,9 @@ class DescriptionAlarmParser {
     private fun isKeyword(word: String): Boolean = word.lowercase() in ALL_KEYWORDS
 
     private fun isNonRingtoneKeyword(word: String): Boolean =
-        word.lowercase() in LEAD_KEYWORDS || word.lowercase() in NOTIFICATION_KEYWORDS
+        word.lowercase() in LEAD_KEYWORDS ||
+            word.lowercase() in NOTIFICATION_KEYWORDS ||
+            word.lowercase() in SNOOZE_KEYWORDS
 
     private fun parseNotificationValue(raw: String): Duration? {
         if (raw.lowercase() in OFF_VALUES) return Duration.ZERO
@@ -244,8 +257,9 @@ class DescriptionAlarmParser {
 
         private val LEAD_KEYWORDS = setOf("lead", "before")
         private val NOTIFICATION_KEYWORDS = setOf("notification", "notify", "notif", "pre")
+        private val SNOOZE_KEYWORDS = setOf("snooze")
         private val RINGTONE_KEYWORDS = setOf("ringtone", "tone", "sound")
-        private val ALL_KEYWORDS = LEAD_KEYWORDS + NOTIFICATION_KEYWORDS + RINGTONE_KEYWORDS
+        private val ALL_KEYWORDS = LEAD_KEYWORDS + NOTIFICATION_KEYWORDS + SNOOZE_KEYWORDS + RINGTONE_KEYWORDS
         private val OFF_VALUES = setOf("off", "none")
     }
 }
