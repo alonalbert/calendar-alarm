@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -58,7 +57,6 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.KeyboardType.Companion.Number
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
@@ -67,6 +65,7 @@ import com.calendaralarm.data.db.AlarmRuleEntity
 import com.calendaralarm.data.db.MatchType
 import com.calendaralarm.data.db.MatchType.CONTAINS
 import com.calendaralarm.data.settings.GlobalSettings
+import com.calendaralarm.ui.components.NumericSpinnerField
 import com.calendaralarm.ui.theme.AppIcons.MusicNote
 import kotlin.time.Duration
 
@@ -307,12 +306,12 @@ fun RuleEditorSheet(
             }
 
             if (overrideLeadTime) {
-                OutlinedTextField(
+                NumericSpinnerField(
                     value = leadTimeInput,
-                    onValueChange = { input -> leadTimeInput = input.filter { it.isDigit() } },
-                    label = { Text("Minutes before event start") },
-                    keyboardOptions = KeyboardOptions(keyboardType = Number),
-                    singleLine = true,
+                    onValueChange = { leadTimeInput = it },
+                    label = "Minutes before event start",
+                    minValue = 0,
+                    maxValue = 1440,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -340,12 +339,12 @@ fun RuleEditorSheet(
             }
 
             if (overridePreAlarm) {
-                OutlinedTextField(
+                NumericSpinnerField(
                     value = preAlarmInput,
-                    onValueChange = { input -> preAlarmInput = input.filter { it.isDigit() } },
-                    label = { Text("Minutes before alarm (0 = disable)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = Number),
-                    singleLine = true,
+                    onValueChange = { preAlarmInput = it },
+                    label = "Minutes before alarm (0 = disable)",
+                    minValue = 0,
+                    maxValue = 1440,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -368,12 +367,12 @@ fun RuleEditorSheet(
             }
 
             if (overrideSnooze) {
-                OutlinedTextField(
+                NumericSpinnerField(
                     value = snoozeInput,
-                    onValueChange = { input -> snoozeInput = input.filter { it.isDigit() } },
-                    label = { Text("Snooze duration in minutes (1–60)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = Number),
-                    singleLine = true,
+                    onValueChange = { snoozeInput = it },
+                    label = "Snooze duration in minutes (1–60)",
+                    minValue = 1,
+                    maxValue = 60,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

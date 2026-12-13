@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons.Rounded
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
@@ -60,7 +59,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -79,7 +77,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType.Companion.Number
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -87,6 +84,7 @@ import androidx.lifecycle.Lifecycle.Event.ON_RESUME
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calendaralarm.ui.components.NumericSpinnerField
 import com.calendaralarm.ui.theme.AppIcons.MusicNote
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -485,12 +483,13 @@ fun SettingsScreen(
             onDismissRequest = { numberDialog = null },
             title = { Text(spec.title) },
             text = {
-                OutlinedTextField(
+                NumericSpinnerField(
                     value = text,
-                    onValueChange = { input -> text = input.filter { it.isDigit() } },
-                    label = { Text(spec.label) },
-                    keyboardOptions = KeyboardOptions(keyboardType = Number),
-                    singleLine = true,
+                    onValueChange = { text = it },
+                    label = spec.label,
+                    minValue = spec.minValue,
+                    maxValue = spec.maxValue,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             },
             confirmButton = {

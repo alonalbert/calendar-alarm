@@ -254,6 +254,19 @@ object AppIcons {
         }
     }
 
+    val Remove: ImageVector by lazy {
+        icon("Remove") {
+            path(fill = SolidColor(Black)) {
+                moveTo(19f, 13f)
+                horizontalLineTo(5f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(14f)
+                verticalLineToRelative(2f)
+                close()
+            }
+        }
+    }
+
     private fun icon(name: String, block: Builder.() -> Unit): ImageVector =
         Builder(
             name = name,
