@@ -438,6 +438,30 @@ class CalendarSyncEngineTest {
         assertEquals(20, byEventId[302L]?.snoozeDurationMinutes)
     }
 
+    @Test
+    fun reschedulesFutureSnoozePreAlarmOnSync() = runTest {
+        val h = createHarness()
+        h.ruleDao.upsert(AlarmRuleEntity(id = 1, pattern = "Standup"))
+
+        val eventStart = baseNow + 20.minutes.inWholeMilliseconds
+        h.calendarRepo.instances = listOf(
+            CalendarEventInstance(401, "Daily Standup", eventStart, eventStart + 30.minutes.inWholeMilliseconds, false, false, false, false),
+        )
+        h.engine.sync()
+
+        val key = "401_$eventStart"
+        val snoozeUntil = baseNow + 30.minutes.inWholeMilliseconds
+        h.alarmDao.updateStatus(key, SNOOZED, snoozeUntilMillis = snoozeUntil)
+        h.scheduler.scheduledAlarms.clear()
+        h.scheduler.scheduledPreAlarms.clear()
+
+        h.engine.sync()
+
+        assertEquals(1, h.scheduler.scheduledAlarms.size)
+        assertEquals(1, h.scheduler.scheduledPreAlarms.size)
+        assertEquals(snoozeUntil - 15.minutes.inWholeMilliseconds, h.scheduler.scheduledPreAlarms.single().second)
+    }
+
     private data class TestHarness(
         val engine: CalendarSyncEngine,
         val calendarRepo: FakeCalendarRepository,

@@ -173,6 +173,14 @@ class CalendarSyncEngine(
             if (desired.status == SNOOZED && desired.snoozeUntilMillis != null) {
                 if (desired.snoozeUntilMillis > now) {
                     alarmScheduler.scheduleSnoozeAlarm(desired, desired.snoozeUntilMillis)
+                    val snoozePreAlarmTrigger = timeCalculator.computeSnoozePreAlarmTrigger(
+                        alarmTriggerMillis = desired.alarmTriggerMillis,
+                        preAlarmTriggerMillis = desired.preAlarmTriggerMillis,
+                        snoozeUntilMillis = desired.snoozeUntilMillis,
+                    )
+                    if (snoozePreAlarmTrigger != null && snoozePreAlarmTrigger > now) {
+                        alarmScheduler.schedulePreAlarmNotification(desired, snoozePreAlarmTrigger)
+                    }
                 }
                 if (existing != desired) {
                     scheduledAlarmDao.upsert(desired)

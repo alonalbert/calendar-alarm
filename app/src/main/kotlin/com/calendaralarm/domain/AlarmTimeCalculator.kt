@@ -42,6 +42,16 @@ class AlarmTimeCalculator {
         snoozeDuration: Duration,
     ): Long = maxOf(nowMillis, alarmTriggerMillis) + snoozeDuration.coerceAtLeast(1.minutes).inWholeMilliseconds
 
+    fun computeSnoozePreAlarmTrigger(
+        alarmTriggerMillis: Long,
+        preAlarmTriggerMillis: Long?,
+        snoozeUntilMillis: Long,
+    ): Long? {
+        val windowMillis = preAlarmTriggerMillis?.let { alarmTriggerMillis - it } ?: return null
+        if (windowMillis <= 0L) return null
+        return snoozeUntilMillis - windowMillis
+    }
+
     fun shouldShowPreAlarmImmediately(
         nowMillis: Long,
         alarmTriggerMillis: Long,

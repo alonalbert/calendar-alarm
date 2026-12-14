@@ -83,4 +83,18 @@ class AlarmTimeCalculatorTest {
             calculator.computePreAlarmSnoozeTrigger(nowAfterAlarm, alarmTrigger, 15.minutes),
         )
     }
+
+    @Test
+    fun computesSnoozePreAlarmTriggerFromOriginalWindow() {
+        val alarmTrigger = 20_000_000L
+        val preAlarmTrigger = alarmTrigger - 15.minutes.inWholeMilliseconds
+        val snoozeUntil = alarmTrigger + 5.minutes.inWholeMilliseconds
+
+        assertEquals(
+            snoozeUntil - 15.minutes.inWholeMilliseconds,
+            calculator.computeSnoozePreAlarmTrigger(alarmTrigger, preAlarmTrigger, snoozeUntil),
+        )
+        assertNull(calculator.computeSnoozePreAlarmTrigger(alarmTrigger, null, snoozeUntil))
+        assertNull(calculator.computeSnoozePreAlarmTrigger(alarmTrigger, alarmTrigger, snoozeUntil))
+    }
 }

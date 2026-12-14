@@ -320,8 +320,8 @@ private fun UpcomingAlarmCard(
     val dateLabel = remember(alarm.instanceStartMillis) {
         formatRelativeDate(alarm.instanceStartMillis)
     }
-    val preAlarmTime = remember(alarm.preAlarmTriggerMillis) {
-        alarm.preAlarmTriggerMillis?.let { DateFormat.getTimeFormat(context).format(Date(it)) }
+    val preAlarmTime = remember(alarm.effectivePreAlarmTriggerMillis) {
+        alarm.effectivePreAlarmTriggerMillis?.let { DateFormat.getTimeFormat(context).format(Date(it)) }
     }
 
     Card(

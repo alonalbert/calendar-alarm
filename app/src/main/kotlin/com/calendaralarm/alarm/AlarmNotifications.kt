@@ -210,7 +210,7 @@ class AlarmNotifications(
             FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
 
-        val alarmTimeText = formatTime(alarm.alarmTriggerMillis)
+        val alarmTimeText = formatTime(alarm.effectiveTriggerMillis)
         val eventTimeText = formatTime(alarm.instanceStartMillis)
 
         val notification = Builder(context, CHANNEL_PRE_ALARM)

@@ -50,7 +50,8 @@ class AlarmActionHandlerTest {
         assertFalse(result.stopPlayback)
         assertEquals(listOf(alarm), h.scheduler.cancelledAlarms)
         val expectedSnoozeUntil = alarmTrigger + 7.minutes.inWholeMilliseconds
-        assertEquals(listOf(alarm to expectedSnoozeUntil), h.scheduler.snoozedAlarms)
+        val expectedSnoozedAlarm = alarm.copy(status = SNOOZED, snoozeUntilMillis = expectedSnoozeUntil)
+        assertEquals(listOf(expectedSnoozedAlarm to expectedSnoozeUntil), h.scheduler.snoozedAlarms)
         val updated = h.dao.getByKey(alarm.occurrenceKey)!!
         assertEquals(SNOOZED, updated.status)
         assertEquals(expectedSnoozeUntil, updated.snoozeUntilMillis)
@@ -76,10 +77,61 @@ class AlarmActionHandlerTest {
         assertFalse(result.stopPlayback)
         assertEquals(listOf(alarm), h.scheduler.cancelledAlarms)
         val expectedSnoozeUntil = alarmTrigger + 15.minutes.inWholeMilliseconds
-        assertEquals(listOf(alarm to expectedSnoozeUntil), h.scheduler.snoozedAlarms)
+        val expectedSnoozedAlarm = alarm.copy(status = SNOOZED, snoozeUntilMillis = expectedSnoozeUntil)
+        assertEquals(listOf(expectedSnoozedAlarm to expectedSnoozeUntil), h.scheduler.snoozedAlarms)
         val updated = h.dao.getByKey(alarm.occurrenceKey)!!
         assertEquals(SNOOZED, updated.status)
         assertEquals(expectedSnoozeUntil, updated.snoozeUntilMillis)
+    }
+
+    @Test
+    fun preAlarmSnoozeShowsUpdatedPreAlarmImmediatelyWhenRemainingTimeInWindow() = runTest {
+        val alarmTrigger = baseNow + 8.minutes.inWholeMilliseconds
+        val alarm = sampleAlarm(
+            key = "pre_in_window",
+            alarmTriggerMillis = alarmTrigger,
+            status = PRE_ALARM_SHOWN,
+            preAlarmWindowMinutes = 15,
+        )
+        val h = createHarness(
+            nowMillis = baseNow,
+            settings = GlobalSettings(snoozeDuration = 5.minutes),
+            alarms = listOf(alarm),
+        )
+
+        h.handler.handleAction(ACTION_SNOOZE_PRE_ALARM, alarm.occurrenceKey)
+
+        // Remaining time is 8m + 5m = 13m <= 15m pre-alarm window
+        val expectedSnoozeUntil = alarmTrigger + 5.minutes.inWholeMilliseconds
+        assertEquals(1, h.scheduler.immediatePreAlarms.size)
+        assertEquals(expectedSnoozeUntil, h.scheduler.immediatePreAlarms.single().effectiveTriggerMillis)
+        assertTrue(h.scheduler.scheduledPreAlarms.isEmpty())
+    }
+
+    @Test
+    fun preAlarmSnoozeSchedulesFuturePreAlarmWhenRemainingTimeExceedsWindow() = runTest {
+        val alarmTrigger = baseNow + 10.minutes.inWholeMilliseconds
+        val alarm = sampleAlarm(
+            key = "pre_outside_window",
+            alarmTriggerMillis = alarmTrigger,
+            status = PRE_ALARM_SHOWN,
+            preAlarmWindowMinutes = 15,
+        )
+        val h = createHarness(
+            nowMillis = baseNow,
+            settings = GlobalSettings(snoozeDuration = 10.minutes),
+            alarms = listOf(alarm),
+        )
+
+        h.handler.handleAction(ACTION_SNOOZE_PRE_ALARM, alarm.occurrenceKey)
+
+        // Remaining time is 10m + 10m = 20m > 15m pre-alarm window -> schedule for snoozeUntil - 15m
+        val expectedSnoozeUntil = alarmTrigger + 10.minutes.inWholeMilliseconds
+        val expectedPreAlarmTrigger = expectedSnoozeUntil - 15.minutes.inWholeMilliseconds
+        assertTrue(h.scheduler.immediatePreAlarms.isEmpty())
+        assertEquals(1, h.scheduler.scheduledPreAlarms.size)
+        assertEquals(expectedSnoozeUntil, h.scheduler.scheduledPreAlarms.single().first.effectiveTriggerMillis)
+        assertEquals(expectedPreAlarmTrigger, h.scheduler.scheduledPreAlarms.single().second)
     }
 
     @Test
@@ -133,6 +185,99 @@ class AlarmActionHandlerTest {
     }
 
     @Test
+    fun ringingSnoozeShowsUpdatedPreAlarmImmediatelyWhenWithinWindow() = runTest {
+        val alarm = sampleAlarm(
+            key = "ring_in_window",
+            alarmTriggerMillis = baseNow,
+            status = RINGING,
+            preAlarmWindowMinutes = 15,
+        )
+        val h = createHarness(
+            nowMillis = baseNow,
+            settings = GlobalSettings(snoozeDuration = 5.minutes),
+            alarms = listOf(alarm),
+        )
+
+        val result = h.handler.handleAction(ACTION_SNOOZE_ALARM, alarm.occurrenceKey)
+
+        assertTrue(result.stopPlayback)
+        val expectedSnoozeUntil = baseNow + 5.minutes.inWholeMilliseconds
+        assertEquals(1, h.scheduler.immediatePreAlarms.size)
+        assertEquals(expectedSnoozeUntil, h.scheduler.immediatePreAlarms.single().effectiveTriggerMillis)
+        assertTrue(h.scheduler.scheduledPreAlarms.isEmpty())
+    }
+
+    @Test
+    fun ringingSnoozeSchedulesFuturePreAlarmWhenExceedingWindow() = runTest {
+        val alarm = sampleAlarm(
+            key = "ring_outside_window",
+            alarmTriggerMillis = baseNow,
+            status = RINGING,
+            preAlarmWindowMinutes = 5,
+        )
+        val h = createHarness(
+            nowMillis = baseNow,
+            settings = GlobalSettings(snoozeDuration = 15.minutes),
+            alarms = listOf(alarm),
+        )
+
+        val result = h.handler.handleAction(ACTION_SNOOZE_ALARM, alarm.occurrenceKey)
+
+        assertTrue(result.stopPlayback)
+        val expectedSnoozeUntil = baseNow + 15.minutes.inWholeMilliseconds
+        val expectedPreAlarmTrigger = baseNow + 10.minutes.inWholeMilliseconds
+        assertTrue(h.scheduler.immediatePreAlarms.isEmpty())
+        assertEquals(1, h.scheduler.scheduledPreAlarms.size)
+        assertEquals(expectedSnoozeUntil, h.scheduler.scheduledPreAlarms.single().first.effectiveTriggerMillis)
+        assertEquals(expectedPreAlarmTrigger, h.scheduler.scheduledPreAlarms.single().second)
+    }
+
+    @Test
+    fun snoozeDoesNotShowOrSchedulePreAlarmWhenPreAlarmDisabled() = runTest {
+        val alarm = sampleAlarm(
+            key = "ring_no_pre_alarm",
+            alarmTriggerMillis = baseNow,
+            status = RINGING,
+            preAlarmWindowMinutes = null,
+        )
+        val h = createHarness(
+            nowMillis = baseNow,
+            settings = GlobalSettings(snoozeDuration = 5.minutes),
+            alarms = listOf(alarm),
+        )
+
+        h.handler.handleAction(ACTION_SNOOZE_ALARM, alarm.occurrenceKey)
+
+        assertTrue(h.scheduler.immediatePreAlarms.isEmpty())
+        assertTrue(h.scheduler.scheduledPreAlarms.isEmpty())
+    }
+
+    @Test
+    fun repeatedPreAlarmSnoozeUpdatesTimeAndShowsPreAlarmWhenStillInWindow() = runTest {
+        val originalTrigger = baseNow - 5.minutes.inWholeMilliseconds
+        val firstSnoozeUntil = baseNow + 5.minutes.inWholeMilliseconds
+        val alarm = sampleAlarm(
+            key = "repeated_snooze",
+            alarmTriggerMillis = originalTrigger,
+            status = SNOOZED,
+            snoozeUntilMillis = firstSnoozeUntil,
+            preAlarmWindowMinutes = 15,
+        )
+        val h = createHarness(
+            nowMillis = baseNow,
+            settings = GlobalSettings(snoozeDuration = 5.minutes),
+            alarms = listOf(alarm),
+        )
+
+        h.handler.handleAction(ACTION_SNOOZE_PRE_ALARM, alarm.occurrenceKey)
+
+        val expectedSecondSnooze = firstSnoozeUntil + 5.minutes.inWholeMilliseconds
+        assertEquals(1, h.scheduler.immediatePreAlarms.size)
+        assertEquals(expectedSecondSnooze, h.scheduler.immediatePreAlarms.single().effectiveTriggerMillis)
+        assertTrue(h.scheduler.scheduledPreAlarms.isEmpty())
+    }
+
+    @Test
     fun cancelPreAlarmAndDismissUpdateStatusAndStopPlaybackAppropriately() = runTest {
         val preAlarm = sampleAlarm("pre", baseNow + 10.minutes.inWholeMilliseconds, PRE_ALARM_SHOWN)
         val ringing = sampleAlarm("ring", baseNow, RINGING)
@@ -152,6 +297,8 @@ class AlarmActionHandlerTest {
         alarmTriggerMillis: Long,
         status: AlarmStatus,
         snoozeDurationMinutes: Int? = null,
+        snoozeUntilMillis: Long? = null,
+        preAlarmWindowMinutes: Int? = 15,
     ) = ScheduledAlarmEntity(
         occurrenceKey = key,
         eventId = 1L,
@@ -162,8 +309,8 @@ class AlarmActionHandlerTest {
         matchedRuleName = "Rule",
         leadTimeMinutes = 10,
         alarmTriggerMillis = alarmTriggerMillis,
-        snoozeUntilMillis = null,
-        preAlarmTriggerMillis = alarmTriggerMillis - 15.minutes.inWholeMilliseconds,
+        snoozeUntilMillis = snoozeUntilMillis,
+        preAlarmTriggerMillis = preAlarmWindowMinutes?.let { alarmTriggerMillis - it.minutes.inWholeMilliseconds },
         ringtoneUri = null,
         status = status,
         requestCode = 100,
@@ -232,6 +379,8 @@ class AlarmActionHandlerTest {
 
     private class FakeAlarmScheduler : AlarmScheduler {
         val snoozedAlarms = mutableListOf<Pair<ScheduledAlarmEntity, Long>>()
+        val scheduledPreAlarms = mutableListOf<Pair<ScheduledAlarmEntity, Long>>()
+        val immediatePreAlarms = mutableListOf<ScheduledAlarmEntity>()
         val cancelledAlarms = mutableListOf<ScheduledAlarmEntity>()
         val cancelledPreAlarmRequestCodes = mutableListOf<Int>()
 
@@ -240,8 +389,13 @@ class AlarmActionHandlerTest {
         override fun scheduleSnoozeAlarm(alarm: ScheduledAlarmEntity, snoozeTriggerMillis: Long) {
             snoozedAlarms.add(alarm to snoozeTriggerMillis)
         }
-        override fun schedulePreAlarmNotification(alarm: ScheduledAlarmEntity, preAlarmTriggerMillis: Long) {}
-        override fun showPreAlarmNow(alarm: ScheduledAlarmEntity): Boolean = true
+        override fun schedulePreAlarmNotification(alarm: ScheduledAlarmEntity, preAlarmTriggerMillis: Long) {
+            scheduledPreAlarms.add(alarm to preAlarmTriggerMillis)
+        }
+        override fun showPreAlarmNow(alarm: ScheduledAlarmEntity): Boolean {
+            immediatePreAlarms.add(alarm)
+            return true
+        }
         override fun cancelPreAlarmNotification(requestCode: Int) {
             cancelledPreAlarmRequestCodes.add(requestCode)
         }

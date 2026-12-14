@@ -51,6 +51,14 @@ data class ScheduledAlarmEntity(
             alarmTriggerMillis
         }
 
+    val effectivePreAlarmTriggerMillis: Long?
+        get() {
+            val preAlarm = preAlarmTriggerMillis ?: return null
+            val windowMillis = alarmTriggerMillis - preAlarm
+            if (windowMillis <= 0L) return null
+            return effectiveTriggerMillis - windowMillis
+        }
+
     val isActive: Boolean
         get() = status == SCHEDULED ||
             status == PRE_ALARM_SHOWN ||
